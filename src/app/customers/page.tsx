@@ -10,7 +10,7 @@ import {
   validatePhone,
   validateRequiredText,
 } from "@/lib/validation";
-import { Input } from "@/components/ui";
+import { Input, Pagination, usePagination } from "@/components/ui";
 import { Auction } from "@/types";
 
 type DealerField =
@@ -77,6 +77,9 @@ export default function CustomersAndDealersPage() {
   const [dealerErrors, setDealerErrors] = useState<FieldErrors<DealerField>>({});
   const [dealerSubmitError, setDealerSubmitError] = useState<string | null>(null);
   const [dealerSubmitting, setDealerSubmitting] = useState(false);
+
+  const dealerPagination = usePagination(dealers, 10, tab);
+  const customerPagination = usePagination(customers, 10, tab);
 
   const loadAll = useCallback(async () => {
     const [c, d, auctions] = await Promise.all([
@@ -220,9 +223,10 @@ export default function CustomersAndDealersPage() {
       </div>
 
       {tab === "dealers" ? (
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+        <div className="flex h-[calc(100vh-16rem)] min-h-[320px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white lg:h-[calc(100vh-14rem)]">
+          <div className="min-h-0 flex-1 overflow-auto">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+            <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
               <tr>
                 <th className="px-4 py-3">Dealership</th>
                 <th className="px-4 py-3">Contact</th>
@@ -234,52 +238,52 @@ export default function CustomersAndDealersPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {dealers.map((d) => {
+              {dealerPagination.paginatedItems.map((d) => {
                 const wonCount = d._count.won ?? wonFromAuctions[d.id] ?? 0;
                 return (
-                <tr key={d.id}>
-                  <td className="px-4 py-3">
+                <tr key={d.id} className="hover:bg-slate-50/70">
+                  <td className="px-4 py-3.5">
                     <p className="font-semibold text-slate-900">
                       {d.dealerProfile?.dealershipName}
                     </p>
                     <p className="text-xs text-slate-500">{d.name}</p>
                   </td>
-                  <td className="px-4 py-3 text-xs text-slate-600">
+                  <td className="px-4 py-3.5 text-sm text-slate-700">
                     <p>{d.email}</p>
-                    <p>{d.phone}</p>
+                    <p className="text-xs text-slate-500">{d.phone}</p>
                   </td>
-                  <td className="px-4 py-3 text-xs text-slate-600">
+                  <td className="px-4 py-3.5 text-sm text-slate-700">
                     <p>{d.dealerProfile?.licenseNumber}</p>
-                    <p>{d.dealerProfile?.city}</p>
+                    <p className="text-xs text-slate-500">{d.dealerProfile?.city}</p>
                   </td>
-                  <td className="px-4 py-3 text-xs text-slate-600">
+                  <td className="px-4 py-3.5 text-sm text-slate-600">
                     <p className="font-semibold text-slate-900">
                       {d._count.bids} {d._count.bids === 1 ? "bid" : "bids"}
                     </p>
                     {d._count.auctionsBid !== undefined && (
-                      <p className="text-[11px] text-slate-500">
+                      <p className="text-xs text-slate-500">
                         {d._count.auctionsBid}{" "}
                         {d._count.auctionsBid === 1 ? "auction" : "auctions"}
                       </p>
                     )}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3.5">
                     <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                      className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${
                         wonCount > 0
                           ? "bg-emerald-50 text-emerald-700"
                           : "bg-slate-100 text-slate-600"
                       }`}
                     >
                       {wonCount > 0 && (
-                        <Trophy className="h-3 w-3 text-emerald-600" />
+                        <Trophy className="h-3.5 w-3.5 text-emerald-600" />
                       )}
                       {wonCount} won
                     </span>
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3.5">
                     <span
-                      className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                      className={`rounded-full px-3 py-1 text-xs font-semibold ${
                         d.dealerProfile?.approvalStatus === "APPROVED"
                           ? "bg-emerald-50 text-emerald-700"
                           : d.dealerProfile?.approvalStatus === "PENDING"
@@ -290,22 +294,22 @@ export default function CustomersAndDealersPage() {
                       {d.dealerProfile?.approvalStatus}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="px-4 py-3.5 text-right">
                     <div className="inline-flex gap-2">
                       {d.dealerProfile?.approvalStatus !== "APPROVED" && (
                         <button
                           onClick={() => setDealerApproval(d.id, "APPROVED")}
-                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-[13px] font-semibold text-white hover:bg-emerald-700"
                         >
-                          <CheckCircle2 className="h-3.5 w-3.5" /> Approve
+                          <CheckCircle2 className="h-4 w-4" /> Approve
                         </button>
                       )}
                       {d.dealerProfile?.approvalStatus !== "SUSPENDED" && (
                         <button
                           onClick={() => setDealerApproval(d.id, "SUSPENDED")}
-                          className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-600"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 px-3.5 py-1.5 text-[13px] font-semibold text-rose-600 hover:bg-rose-50"
                         >
-                          <ShieldBan className="h-3.5 w-3.5" /> Suspend
+                          <ShieldBan className="h-4 w-4" /> Suspend
                         </button>
                       )}
                     </div>
@@ -315,11 +319,24 @@ export default function CustomersAndDealersPage() {
               })}
             </tbody>
           </table>
+          </div>
+          <Pagination
+            className="shrink-0"
+            page={dealerPagination.page}
+            pageSize={dealerPagination.pageSize}
+            totalItems={dealerPagination.totalItems}
+            totalPages={dealerPagination.totalPages}
+            startItem={dealerPagination.startItem}
+            endItem={dealerPagination.endItem}
+            onPageChange={dealerPagination.setPage}
+            onPageSizeChange={dealerPagination.setPageSize}
+          />
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+        <div className="flex h-[calc(100vh-16rem)] min-h-[320px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white lg:h-[calc(100vh-14rem)]">
+          <div className="min-h-0 flex-1 overflow-auto">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+            <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
               <tr>
                 <th className="px-4 py-3">Customer</th>
                 <th className="px-4 py-3">Contact</th>
@@ -329,22 +346,22 @@ export default function CustomersAndDealersPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {customers.map((c) => (
-                <tr key={c.id}>
-                  <td className="px-4 py-3">
+              {customerPagination.paginatedItems.map((c) => (
+                <tr key={c.id} className="hover:bg-slate-50/70">
+                  <td className="px-4 py-3.5">
                     <p className="font-semibold text-slate-900">{c.name}</p>
                     <p className="text-xs text-slate-500">{c.city || "—"}</p>
                   </td>
-                  <td className="px-4 py-3 text-xs text-slate-600">
+                  <td className="px-4 py-3.5 text-sm text-slate-700">
                     <p>{c.email}</p>
-                    <p>{c.phone || "—"}</p>
+                    <p className="text-xs text-slate-500">{c.phone || "—"}</p>
                   </td>
-                  <td className="px-4 py-3 text-xs text-slate-600">
+                  <td className="px-4 py-3.5 text-sm text-slate-600">
                     {c._count.bookings} bookings • {c._count.wishlists} saved
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3.5">
                     <span
-                      className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                      className={`rounded-full px-3 py-1 text-xs font-semibold ${
                         c.isActive
                           ? "bg-emerald-50 text-emerald-700"
                           : "bg-rose-50 text-rose-700"
@@ -353,12 +370,12 @@ export default function CustomersAndDealersPage() {
                       {c.isActive ? "Active" : "Deactivated"}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="px-4 py-3.5 text-right">
                     <button
                       onClick={() => toggleUserActive(c.id, !c.isActive)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3.5 py-1.5 text-[13px] font-semibold text-slate-700 hover:bg-slate-50"
                     >
-                      <UserCheck className="h-3.5 w-3.5" />
+                      <UserCheck className="h-4 w-4" />
                       {c.isActive ? "Deactivate" : "Activate"}
                     </button>
                   </td>
@@ -366,6 +383,18 @@ export default function CustomersAndDealersPage() {
               ))}
             </tbody>
           </table>
+          </div>
+          <Pagination
+            className="shrink-0"
+            page={customerPagination.page}
+            pageSize={customerPagination.pageSize}
+            totalItems={customerPagination.totalItems}
+            totalPages={customerPagination.totalPages}
+            startItem={customerPagination.startItem}
+            endItem={customerPagination.endItem}
+            onPageChange={customerPagination.setPage}
+            onPageSizeChange={customerPagination.setPageSize}
+          />
         </div>
       )}
 

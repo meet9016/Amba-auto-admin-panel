@@ -25,7 +25,14 @@ import {
   validatePositiveNumber,
   validateRequiredText,
 } from "@/lib/validation";
-import { Input, MediaImage, Select, Textarea } from "@/components/ui";
+import {
+  Input,
+  MediaImage,
+  Pagination,
+  Select,
+  Textarea,
+  usePagination,
+} from "@/components/ui";
 import { Vehicle, VehicleDocument, VehicleImage } from "@/types";
 
 type VehicleField =
@@ -423,15 +430,20 @@ export default function AdminVehiclesPage() {
   const carVehicles = vehicles.filter((v) => v.type === "CAR");
   const bikeVehicles = vehicles.filter((v) => v.type === "BIKE");
   const visibleVehicles = activeTab === "CAR" ? carVehicles : bikeVehicles;
+  const vehiclePagination = usePagination(
+    visibleVehicles,
+    10,
+    `${activeTab}|${search}`
+  );
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             Cars &amp; Bikes Inventory
           </h1>
-          <p className="text-xs text-slate-500">
+          <p className="mt-1 text-sm text-slate-500">
             Manage vehicles, images, specifications, documents, prices, and publish status.
           </p>
         </div>
@@ -493,9 +505,10 @@ export default function AdminVehiclesPage() {
       )}
 
       {/* Table */}
-      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+      <div className="flex h-[calc(100vh-21rem)] min-h-[300px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white lg:h-[calc(100vh-19.5rem)]">
+        <div className="min-h-0 flex-1 overflow-auto">
+          <table className="w-full text-left text-sm">
+          <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
             <tr>
               <th className="px-4 py-3">Vehicle</th>
               <th className="px-4 py-3">Type</th>
@@ -509,7 +522,7 @@ export default function AdminVehiclesPage() {
           <tbody className="divide-y divide-slate-100">
             {loading ? (
               <tr>
-                <td colSpan={7} className="p-8 text-center text-xs text-slate-400">
+                <td colSpan={7} className="p-8 text-center text-sm text-slate-400">
                   Loading inventory...
                 </td>
               </tr>
@@ -520,9 +533,9 @@ export default function AdminVehiclesPage() {
                 </td>
               </tr>
             ) : (
-              visibleVehicles.map((v) => (
+              vehiclePagination.paginatedItems.map((v) => (
                 <tr key={v.id} className="hover:bg-slate-50/70">
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3.5">
                     <div className="flex items-center gap-3">
                       <MediaImage
                         url={v.images?.[0]?.url}
@@ -536,22 +549,22 @@ export default function AdminVehiclesPage() {
                       </div>
                     </div>
                   </td>
-                  <td className="px-4 py-3 text-xs font-semibold">{v.type}</td>
-                  <td className="px-4 py-3 font-semibold text-slate-900">
+                  <td className="px-4 py-3.5 text-sm font-semibold text-slate-700">{v.type}</td>
+                  <td className="px-4 py-3.5 font-semibold text-slate-900">
                     {formatPrice(v.price)}
                   </td>
-                  <td className="px-4 py-3 text-xs text-slate-600">
+                  <td className="px-4 py-3.5 text-sm text-slate-600">
                     {v.documents?.length ?? 0} docs
                   </td>
-                  <td className="px-4 py-3">
-                    <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700">
+                  <td className="px-4 py-3.5">
+                    <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
                       {v.status}
                     </span>
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3.5">
                     <button
                       onClick={() => togglePublish(v)}
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
                         v.isPublished
                           ? "bg-emerald-50 text-emerald-700"
                           : "bg-amber-50 text-amber-700"
@@ -559,11 +572,11 @@ export default function AdminVehiclesPage() {
                     >
                       {v.isPublished ? (
                         <>
-                          <Eye className="h-3 w-3" /> Published
+                          <Eye className="h-3.5 w-3.5" /> Published
                         </>
                       ) : (
                         <>
-                          <EyeOff className="h-3 w-3" /> Draft
+                          <EyeOff className="h-3.5 w-3.5" /> Draft
                         </>
                       )}
                     </button>
@@ -599,459 +612,538 @@ export default function AdminVehiclesPage() {
             )}
           </tbody>
         </table>
+        </div>
+        {!loading && (
+          <Pagination
+            className="shrink-0"
+            page={vehiclePagination.page}
+            pageSize={vehiclePagination.pageSize}
+            totalItems={vehiclePagination.totalItems}
+            totalPages={vehiclePagination.totalPages}
+            startItem={vehiclePagination.startItem}
+            endItem={vehiclePagination.endItem}
+            onPageChange={vehiclePagination.setPage}
+            onPageSizeChange={vehiclePagination.setPageSize}
+          />
+        )}
       </div>
 
       {/* Add/Edit Vehicle Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
-          <div className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-              <h2 className="text-lg font-bold text-slate-900">
-                {editingId ? "Edit Vehicle & Assets" : "Add New Car or Bike"}
-              </h2>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-xs sm:p-5"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="vehicle-modal-title"
+        >
+          <div className="flex max-h-[94vh] w-full max-w-6xl flex-col overflow-y-auto rounded-3xl border border-slate-200 bg-white shadow-2xl lg:overflow-visible">
+            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-3.5">
+              <div>
+                <h2
+                  id="vehicle-modal-title"
+                  className="text-lg font-bold text-slate-900"
+                >
+                  {editingId ? "Edit Vehicle & Assets" : "Add New Car or Bike"}
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Fill in vehicle details, media, and verified documents below.
+                </p>
+              </div>
               <button
+                type="button"
                 onClick={() => setModalOpen(false)}
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+                className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
+                aria-label="Close modal"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <form noValidate onSubmit={handleSave} className="mt-5 space-y-6">
-              <div className="grid gap-4 sm:grid-cols-3">
-                <Select
-                  label="Vehicle Type"
-                  required
-                  placeholder="-- Select Type --"
-                  value={form.type}
-                  error={fieldErrors.type}
-                  onChange={(e) => {
-                    setForm({ ...form, type: e.target.value as "" | "CAR" | "BIKE" });
-                    setFieldErrors((prev) => ({ ...prev, type: undefined }));
-                  }}
-                  options={vehicleTypeOptions}
-                />
-                <Input
-                  label="Listing Title"
-                  required
-                  containerClassName="sm:col-span-2"
-                  value={form.title}
-                  error={fieldErrors.title}
-                  onChange={(e) => {
-                    setForm({ ...form, title: e.target.value });
-                    setFieldErrors((prev) => ({ ...prev, title: undefined }));
-                  }}
-                  placeholder="e.g., 2022 Hyundai Creta SX Turbo"
-                />
-                <Input
-                  label="Brand"
-                  required
-                  value={form.brand}
-                  error={fieldErrors.brand}
-                  onChange={(e) => {
-                    setForm({ ...form, brand: e.target.value });
-                    setFieldErrors((prev) => ({ ...prev, brand: undefined }));
-                  }}
-                  placeholder="e.g., Hyundai"
-                />
-                <Input
-                  label="Model"
-                  required
-                  value={form.model}
-                  error={fieldErrors.model}
-                  onChange={(e) => {
-                    setForm({ ...form, model: e.target.value });
-                    setFieldErrors((prev) => ({ ...prev, model: undefined }));
-                  }}
-                  placeholder="e.g., Creta"
-                />
-                <Input
-                  label="Variant"
-                  value={form.variant}
-                  error={fieldErrors.variant}
-                  onChange={(e) => {
-                    setForm({ ...form, variant: e.target.value });
-                    setFieldErrors((prev) => ({ ...prev, variant: undefined }));
-                  }}
-                  placeholder="e.g., SX Turbo"
-                />
-                <Input
-                  label="Year"
-                  required
-                  type="number"
-                  min={1980}
-                  max={2030}
-                  placeholder="e.g., 2023"
-                  value={form.year}
-                  error={fieldErrors.year}
-                  onChange={(e) => {
-                    setForm({ ...form, year: e.target.value });
-                    setFieldErrors((prev) => ({ ...prev, year: undefined }));
-                  }}
-                />
-                <Input
-                  label="Asking Price (INR)"
-                  required
-                  type="number"
-                  min={1}
-                  step={1}
-                  placeholder="e.g., 500000"
-                  value={form.price}
-                  error={fieldErrors.price}
-                  onChange={(e) => {
-                    setForm({ ...form, price: e.target.value });
-                    setFieldErrors((prev) => ({ ...prev, price: undefined }));
-                  }}
-                />
-                <Input
-                  label="Mileage (KM)"
-                  required
-                  type="number"
-                  min={0}
-                  step={1}
-                  placeholder="e.g., 10000"
-                  value={form.mileageKm}
-                  error={fieldErrors.mileageKm}
-                  onChange={(e) => {
-                    setForm({ ...form, mileageKm: e.target.value });
-                    setFieldErrors((prev) => ({ ...prev, mileageKm: undefined }));
-                  }}
-                />
-                <Select
-                  label="Fuel Type"
-                  required
-                  placeholder="-- Select Fuel Type --"
-                  value={form.fuelType}
-                  error={fieldErrors.fuelType}
-                  onChange={(e) => {
-                    setForm({
-                      ...form,
-                      fuelType: e.target.value as "" | Vehicle["fuelType"],
-                    });
-                    setFieldErrors((prev) => ({ ...prev, fuelType: undefined }));
-                  }}
-                  options={fuelTypeOptions}
-                />
-                <Select
-                  label="Transmission"
-                  required
-                  placeholder="-- Select Transmission --"
-                  value={form.transmission}
-                  error={fieldErrors.transmission}
-                  onChange={(e) => {
-                    setForm({
-                      ...form,
-                      transmission: e.target.value as "" | Vehicle["transmission"],
-                    });
-                    setFieldErrors((prev) => ({ ...prev, transmission: undefined }));
-                  }}
-                  options={transmissionOptions}
-                />
-                <Input
-                  label="Engine CC"
-                  type="number"
-                  min={1}
-                  step={1}
-                  value={form.engineCc}
-                  error={fieldErrors.engineCc}
-                  onChange={(e) => {
-                    setForm({ ...form, engineCc: e.target.value });
-                    setFieldErrors((prev) => ({ ...prev, engineCc: undefined }));
-                  }}
-                  placeholder="Optional for EV"
-                />
-                <Input
-                  label="Color"
-                  required
-                  value={form.color}
-                  error={fieldErrors.color}
-                  onChange={(e) => {
-                    setForm({ ...form, color: e.target.value });
-                    setFieldErrors((prev) => ({ ...prev, color: undefined }));
-                  }}
-                  placeholder="e.g., Pearl White"
-                />
-                <Input
-                  label="Registration Number"
-                  required
-                  value={form.registrationNumber}
-                  error={fieldErrors.registrationNumber}
-                  onChange={(e) => {
-                    setForm({ ...form, registrationNumber: e.target.value });
-                    setFieldErrors((prev) => ({
-                      ...prev,
-                      registrationNumber: undefined,
-                    }));
-                  }}
-                  placeholder="e.g., GJ01AB1234"
-                />
-                <Input
-                  label="Registration City"
-                  required
-                  value={form.registrationCity}
-                  error={fieldErrors.registrationCity}
-                  onChange={(e) => {
-                    setForm({ ...form, registrationCity: e.target.value });
-                    setFieldErrors((prev) => ({
-                      ...prev,
-                      registrationCity: undefined,
-                    }));
-                  }}
-                  placeholder="e.g., Ahmedabad"
-                />
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Textarea
-                  label="Description"
-                  required
-                  rows={3}
-                  value={form.description}
-                  error={fieldErrors.description}
-                  onChange={(e) => {
-                    setForm({ ...form, description: e.target.value });
-                    setFieldErrors((prev) => ({ ...prev, description: undefined }));
-                  }}
-                  placeholder="Condition, service record, and key vehicle details..."
-                />
-                <Textarea
-                  label="Specifications (Key: Value per line)"
-                  rows={3}
-                  value={form.specsText}
-                  onChange={(e) => setForm({ ...form, specsText: e.target.value })}
-                />
-              </div>
-
-              <Input
-                label="Highlights (comma-separated)"
-                value={form.highlightsText}
-                onChange={(e) => setForm({ ...form, highlightsText: e.target.value })}
-                placeholder="Sunroof, ABS, Single Owner, Service History"
-              />
-
-              {/* Images Manager */}
-              <div className="rounded-2xl border border-slate-200 p-4">
-                <h3 className="flex items-center gap-2 text-xs font-bold uppercase text-slate-700">
-                  <ImagePlus className="h-4 w-4 text-blue-600" />
-                  Vehicle Images ({images.length})
-                </h3>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <Input
-                    inputSize="sm"
-                    containerClassName="flex-1 min-w-[200px]"
-                    value={newImageUrl}
-                    onChange={(e) => setNewImageUrl(e.target.value)}
-                    placeholder="Paste image URL or upload file..."
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!newImageUrl.trim()) return;
-                      setImages((prev) => [
-                        ...prev,
-                        {
-                          url: newImageUrl.trim(),
-                          isPrimary: prev.length === 0,
-                          sortOrder: prev.length,
-                        },
-                      ]);
-                      setNewImageUrl("");
-                    }}
-                    className="rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white"
-                  >
-                    Add URL
-                  </button>
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
-                    <Upload className="h-3.5 w-3.5" />
-                    Upload
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={handleImageUpload}
-                    />
-                  </label>
-                </div>
-                {images.length > 0 && (
-                  <div className="mt-3 flex flex-wrap gap-3">
-                    {images.map((img, i) => (
-                      <div key={i} className="relative h-20 w-28 overflow-hidden rounded-xl border border-slate-200">
-                        <MediaImage
-                          url={img.url}
-                          className="h-full w-full object-cover"
-                        />
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setImages(images.filter((_, idx) => idx !== i))
-                          }
-                          className="absolute right-1 top-1 rounded-full bg-rose-600 p-1 text-white"
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Documents Manager */}
-              <div className="rounded-2xl border border-slate-200 p-4">
-                <h3 className="flex items-center gap-2 text-xs font-bold uppercase text-slate-700">
-                  <FileText className="h-4 w-4 text-emerald-600" />
-                  Vehicle Documents ({documents.length})
-                </h3>
-                <div className="mt-3 grid gap-2 sm:grid-cols-4">
-                  <Select
-                    selectSize="sm"
-                    aria-label="Document type"
-                    value={newDoc.docType}
-                    onChange={(e) =>
-                      setNewDoc({
-                        ...newDoc,
-                        docType: e.target.value as VehicleDocument["docType"],
-                      })
-                    }
-                    options={docTypeOptions}
-                  />
-                  <Input
-                    inputSize="sm"
-                    value={newDoc.title}
-                    onChange={(e) => {
-                      setNewDoc({ ...newDoc, title: e.target.value });
-                      setDocError(null);
-                    }}
-                    placeholder="Document title"
-                  />
-                  <Input
-                    inputSize="sm"
-                    value={newDoc.fileUrl}
-                    onChange={(e) => {
-                      setNewDoc({ ...newDoc, fileUrl: e.target.value });
-                      setDocError(null);
-                    }}
-                    placeholder="Document URL or upload"
-                  />
-                  <div className="flex gap-1.5">
-                    <label className="inline-flex cursor-pointer items-center rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-medium">
-                      File
-                      <input type="file" className="hidden" onChange={handleDocUpload} />
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (newDoc.title.trim().length < 2 || !newDoc.fileUrl.trim()) {
-                          setDocError(
-                            "Enter a document title (min 2 chars) and upload or paste a file URL."
-                          );
-                          return;
-                        }
-                        setDocuments((prev) => [
-                          ...prev,
-                          {
-                            ...newDoc,
-                            title: newDoc.title.trim(),
-                            fileUrl: newDoc.fileUrl.trim(),
-                          },
-                        ]);
-                        setDocError(null);
-                        setNewDoc({
-                          docType: "RC",
-                          title: "",
-                          fileUrl: "",
-                          isVerified: true,
-                        });
+            <form noValidate onSubmit={handleSave} className="px-6 py-4">
+              <div className="grid gap-5 lg:grid-cols-12">
+                {/* Left Pane: Core Vehicle Fields */}
+                <div className="space-y-3 lg:col-span-7">
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <Select
+                      label="Vehicle Type"
+                      selectSize="sm"
+                      required
+                      placeholder="-- Select Type --"
+                      value={form.type}
+                      error={fieldErrors.type}
+                      onChange={(e) => {
+                        setForm({ ...form, type: e.target.value as "" | "CAR" | "BIKE" });
+                        setFieldErrors((prev) => ({ ...prev, type: undefined }));
                       }}
-                      className="flex-1 rounded-xl bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white"
-                    >
-                      Add Doc
-                    </button>
+                      options={vehicleTypeOptions}
+                    />
+                    <Input
+                      label="Listing Title"
+                      inputSize="sm"
+                      required
+                      containerClassName="sm:col-span-2"
+                      value={form.title}
+                      error={fieldErrors.title}
+                      onChange={(e) => {
+                        setForm({ ...form, title: e.target.value });
+                        setFieldErrors((prev) => ({ ...prev, title: undefined }));
+                      }}
+                      placeholder="e.g., 2022 Hyundai Creta SX Turbo"
+                    />
+                    <Input
+                      label="Brand"
+                      inputSize="sm"
+                      required
+                      value={form.brand}
+                      error={fieldErrors.brand}
+                      onChange={(e) => {
+                        setForm({ ...form, brand: e.target.value });
+                        setFieldErrors((prev) => ({ ...prev, brand: undefined }));
+                      }}
+                      placeholder="e.g., Hyundai"
+                    />
+                    <Input
+                      label="Model"
+                      inputSize="sm"
+                      required
+                      value={form.model}
+                      error={fieldErrors.model}
+                      onChange={(e) => {
+                        setForm({ ...form, model: e.target.value });
+                        setFieldErrors((prev) => ({ ...prev, model: undefined }));
+                      }}
+                      placeholder="e.g., Creta"
+                    />
+                    <Input
+                      label="Variant"
+                      inputSize="sm"
+                      value={form.variant}
+                      error={fieldErrors.variant}
+                      onChange={(e) => {
+                        setForm({ ...form, variant: e.target.value });
+                        setFieldErrors((prev) => ({ ...prev, variant: undefined }));
+                      }}
+                      placeholder="e.g., SX Turbo"
+                    />
+                    <Input
+                      label="Year"
+                      inputSize="sm"
+                      required
+                      type="number"
+                      min={1980}
+                      max={2030}
+                      placeholder="e.g., 2023"
+                      value={form.year}
+                      error={fieldErrors.year}
+                      onChange={(e) => {
+                        setForm({ ...form, year: e.target.value });
+                        setFieldErrors((prev) => ({ ...prev, year: undefined }));
+                      }}
+                    />
+                    <Input
+                      label="Asking Price (INR)"
+                      inputSize="sm"
+                      required
+                      type="number"
+                      min={1}
+                      step={1}
+                      placeholder="e.g., 500000"
+                      value={form.price}
+                      error={fieldErrors.price}
+                      onChange={(e) => {
+                        setForm({ ...form, price: e.target.value });
+                        setFieldErrors((prev) => ({ ...prev, price: undefined }));
+                      }}
+                    />
+                    <Input
+                      label="Mileage (KM)"
+                      inputSize="sm"
+                      required
+                      type="number"
+                      min={0}
+                      step={1}
+                      placeholder="e.g., 10000"
+                      value={form.mileageKm}
+                      error={fieldErrors.mileageKm}
+                      onChange={(e) => {
+                        setForm({ ...form, mileageKm: e.target.value });
+                        setFieldErrors((prev) => ({ ...prev, mileageKm: undefined }));
+                      }}
+                    />
+                    <Select
+                      label="Fuel Type"
+                      selectSize="sm"
+                      required
+                      placeholder="-- Select Fuel Type --"
+                      value={form.fuelType}
+                      error={fieldErrors.fuelType}
+                      onChange={(e) => {
+                        setForm({
+                          ...form,
+                          fuelType: e.target.value as "" | Vehicle["fuelType"],
+                        });
+                        setFieldErrors((prev) => ({ ...prev, fuelType: undefined }));
+                      }}
+                      options={fuelTypeOptions}
+                    />
+                    <Select
+                      label="Transmission"
+                      selectSize="sm"
+                      required
+                      placeholder="-- Select Transmission --"
+                      value={form.transmission}
+                      error={fieldErrors.transmission}
+                      onChange={(e) => {
+                        setForm({
+                          ...form,
+                          transmission: e.target.value as "" | Vehicle["transmission"],
+                        });
+                        setFieldErrors((prev) => ({ ...prev, transmission: undefined }));
+                      }}
+                      options={transmissionOptions}
+                    />
+                    <Input
+                      label="Engine CC"
+                      inputSize="sm"
+                      type="number"
+                      min={1}
+                      step={1}
+                      value={form.engineCc}
+                      error={fieldErrors.engineCc}
+                      onChange={(e) => {
+                        setForm({ ...form, engineCc: e.target.value });
+                        setFieldErrors((prev) => ({ ...prev, engineCc: undefined }));
+                      }}
+                      placeholder="Optional for EV"
+                    />
+                    <Input
+                      label="Color"
+                      inputSize="sm"
+                      required
+                      value={form.color}
+                      error={fieldErrors.color}
+                      onChange={(e) => {
+                        setForm({ ...form, color: e.target.value });
+                        setFieldErrors((prev) => ({ ...prev, color: undefined }));
+                      }}
+                      placeholder="e.g., Pearl White"
+                    />
+                    <Input
+                      label="Registration Number"
+                      inputSize="sm"
+                      required
+                      value={form.registrationNumber}
+                      error={fieldErrors.registrationNumber}
+                      onChange={(e) => {
+                        setForm({ ...form, registrationNumber: e.target.value });
+                        setFieldErrors((prev) => ({
+                          ...prev,
+                          registrationNumber: undefined,
+                        }));
+                      }}
+                      placeholder="e.g., GJ01AB1234"
+                    />
+                    <Input
+                      label="Registration City"
+                      inputSize="sm"
+                      required
+                      value={form.registrationCity}
+                      error={fieldErrors.registrationCity}
+                      onChange={(e) => {
+                        setForm({ ...form, registrationCity: e.target.value });
+                        setFieldErrors((prev) => ({
+                          ...prev,
+                          registrationCity: undefined,
+                        }));
+                      }}
+                      placeholder="e.g., Ahmedabad"
+                    />
+                  </div>
+
+                  <Input
+                    label="Highlights (comma-separated)"
+                    inputSize="sm"
+                    value={form.highlightsText}
+                    onChange={(e) =>
+                      setForm({ ...form, highlightsText: e.target.value })
+                    }
+                    placeholder="Sunroof, ABS, Single Owner, Service History"
+                  />
+
+                  <div className="flex flex-wrap items-center gap-5 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5">
+                    <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={form.isPublished}
+                        onChange={(e) =>
+                          setForm({ ...form, isPublished: e.target.checked })
+                        }
+                        className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                      />
+                      Publish to Customer Website
+                    </label>
+                    <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={form.isFeatured}
+                        onChange={(e) =>
+                          setForm({ ...form, isFeatured: e.target.checked })
+                        }
+                        className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                      />
+                      Featured on Homepage
+                    </label>
+                    {editingId && (
+                      <Select
+                        selectSize="sm"
+                        aria-label="Vehicle status"
+                        value={form.status}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            status: e.target.value as Vehicle["status"],
+                          })
+                        }
+                        options={vehicleStatusOptions}
+                        containerClassName="ml-auto min-w-[140px]"
+                      />
+                    )}
                   </div>
                 </div>
-                {docError && (
-                  <p className="mt-2 text-[11px] font-medium text-rose-600">{docError}</p>
-                )}
-                {documents.length > 0 && (
-                  <div className="mt-3 space-y-1.5">
-                    {documents.map((d, i) => (
-                      <div
-                        key={i}
-                        className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 text-xs"
+
+                {/* Right Pane: Description, Specs, Images & Documents */}
+                <div className="space-y-3 lg:col-span-5">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Textarea
+                      label="Description"
+                      required
+                      rows={2}
+                      value={form.description}
+                      error={fieldErrors.description}
+                      onChange={(e) => {
+                        setForm({ ...form, description: e.target.value });
+                        setFieldErrors((prev) => ({
+                          ...prev,
+                          description: undefined,
+                        }));
+                      }}
+                      placeholder="Condition, service record..."
+                      className="py-2 text-xs"
+                    />
+                    <Textarea
+                      label="Specs (Key: Value)"
+                      rows={2}
+                      value={form.specsText}
+                      onChange={(e) =>
+                        setForm({ ...form, specsText: e.target.value })
+                      }
+                      placeholder="Engine: 1498 cc"
+                      className="py-2 text-xs"
+                    />
+                  </div>
+
+                  {/* Images Manager */}
+                  <div className="rounded-2xl border border-slate-200 p-3.5">
+                    <h3 className="flex items-center gap-2 text-xs font-bold uppercase text-slate-700">
+                      <ImagePlus className="h-4 w-4 text-blue-600" />
+                      Vehicle Images ({images.length})
+                    </h3>
+                    <div className="mt-2.5 flex flex-wrap gap-2">
+                      <Input
+                        inputSize="sm"
+                        containerClassName="flex-1 min-w-[150px]"
+                        value={newImageUrl}
+                        onChange={(e) => setNewImageUrl(e.target.value)}
+                        placeholder="Image URL or upload..."
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!newImageUrl.trim()) return;
+                          setImages((prev) => [
+                            ...prev,
+                            {
+                              url: newImageUrl.trim(),
+                              isPrimary: prev.length === 0,
+                              sortOrder: prev.length,
+                            },
+                          ]);
+                          setNewImageUrl("");
+                        }}
+                        className="rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800"
                       >
-                        <span className="flex items-center gap-2 font-medium">
-                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                          [{d.docType}] {d.title}
-                        </span>
+                        Add URL
+                      </button>
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+                        <Upload className="h-3.5 w-3.5" />
+                        Upload
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={handleImageUpload}
+                        />
+                      </label>
+                    </div>
+                    {images.length > 0 && (
+                      <div className="mt-2.5 flex max-h-20 flex-wrap gap-2 overflow-y-auto">
+                        {images.map((img, i) => (
+                          <div
+                            key={i}
+                            className="relative h-14 w-20 shrink-0 overflow-hidden rounded-lg border border-slate-200"
+                          >
+                            <MediaImage
+                              url={img.url}
+                              className="h-full w-full object-cover"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setImages(images.filter((_, idx) => idx !== i))
+                              }
+                              className="absolute right-0.5 top-0.5 rounded-full bg-rose-600 p-0.5 text-white"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Documents Manager */}
+                  <div className="rounded-2xl border border-slate-200 p-3.5">
+                    <h3 className="flex items-center gap-2 text-xs font-bold uppercase text-slate-700">
+                      <FileText className="h-4 w-4 text-emerald-600" />
+                      Vehicle Documents ({documents.length})
+                    </h3>
+                    <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+                      <Select
+                        selectSize="sm"
+                        aria-label="Document type"
+                        value={newDoc.docType}
+                        onChange={(e) =>
+                          setNewDoc({
+                            ...newDoc,
+                            docType: e.target.value as VehicleDocument["docType"],
+                          })
+                        }
+                        options={docTypeOptions}
+                      />
+                      <Input
+                        inputSize="sm"
+                        value={newDoc.title}
+                        onChange={(e) => {
+                          setNewDoc({ ...newDoc, title: e.target.value });
+                          setDocError(null);
+                        }}
+                        placeholder="Document title"
+                      />
+                      <Input
+                        inputSize="sm"
+                        value={newDoc.fileUrl}
+                        onChange={(e) => {
+                          setNewDoc({ ...newDoc, fileUrl: e.target.value });
+                          setDocError(null);
+                        }}
+                        placeholder="Document URL or upload"
+                      />
+                      <div className="flex gap-1.5">
+                        <label className="inline-flex cursor-pointer items-center rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100">
+                          File
+                          <input
+                            type="file"
+                            className="hidden"
+                            onChange={handleDocUpload}
+                          />
+                        </label>
                         <button
                           type="button"
-                          onClick={() =>
-                            setDocuments(documents.filter((_, idx) => idx !== i))
-                          }
-                          className="text-rose-600 hover:underline"
+                          onClick={() => {
+                            if (
+                              newDoc.title.trim().length < 2 ||
+                              !newDoc.fileUrl.trim()
+                            ) {
+                              setDocError(
+                                "Enter a document title (min 2 chars) and upload or paste a file URL."
+                              );
+                              return;
+                            }
+                            setDocuments((prev) => [
+                              ...prev,
+                              {
+                                ...newDoc,
+                                title: newDoc.title.trim(),
+                                fileUrl: newDoc.fileUrl.trim(),
+                              },
+                            ]);
+                            setDocError(null);
+                            setNewDoc({
+                              docType: "RC",
+                              title: "",
+                              fileUrl: "",
+                              isVerified: true,
+                            });
+                          }}
+                          className="flex-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
                         >
-                          Remove
+                          Add Doc
                         </button>
                       </div>
-                    ))}
+                    </div>
+                    {docError && (
+                      <p className="mt-2 text-xs font-medium text-rose-600">
+                        {docError}
+                      </p>
+                    )}
+                    {documents.length > 0 && (
+                      <div className="mt-2.5 max-h-24 space-y-1 overflow-y-auto">
+                        {documents.map((d, i) => (
+                          <div
+                            key={i}
+                            className="flex items-center justify-between rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs"
+                          >
+                            <span className="flex min-w-0 items-center gap-1.5 truncate font-medium">
+                              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                              <span className="truncate">
+                                [{d.docType}] {d.title}
+                              </span>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDocuments(documents.filter((_, idx) => idx !== i))
+                              }
+                              className="ml-2 shrink-0 font-medium text-rose-600 hover:underline"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-6">
-                <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
-                  <input
-                    type="checkbox"
-                    checked={form.isPublished}
-                    onChange={(e) =>
-                      setForm({ ...form, isPublished: e.target.checked })
-                    }
-                  />
-                  Publish to Customer Website
-                </label>
-                <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
-                  <input
-                    type="checkbox"
-                    checked={form.isFeatured}
-                    onChange={(e) =>
-                      setForm({ ...form, isFeatured: e.target.checked })
-                    }
-                  />
-                  Featured on Homepage
-                </label>
-                {editingId && (
-                  <Select
-                    selectSize="sm"
-                    aria-label="Vehicle status"
-                    value={form.status}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        status: e.target.value as Vehicle["status"],
-                      })
-                    }
-                    options={vehicleStatusOptions}
-                  />
-                )}
+                </div>
               </div>
 
               {error && (
-                <p className="rounded-xl bg-rose-50 p-3 text-xs font-medium text-rose-700">
+                <p className="mt-3 rounded-xl bg-rose-50 p-3 text-xs font-medium text-rose-700">
                   {error}
                 </p>
               )}
 
-              <div className="flex justify-end gap-3 border-t border-slate-100 pt-4">
+              <div className="mt-4 flex items-center justify-end gap-3 border-t border-slate-100 pt-3.5">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-medium text-slate-700"
+                  className="rounded-xl border border-slate-200 px-5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-xl bg-blue-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                  className="rounded-xl bg-blue-600 px-6 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
                 >
                   {saving ? "Saving..." : editingId ? "Save Changes" : "Create Vehicle"}
                 </button>

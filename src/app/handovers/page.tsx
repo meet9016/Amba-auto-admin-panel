@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, PackageCheck, Plus, X } from "lucide-react";
+import { CheckCircle2, MapPin, PackageCheck, Plus, X } from "lucide-react";
 import { adminFetch } from "@/lib/api";
 import { formatPrice } from "@/lib/format";
 import {
@@ -37,6 +37,12 @@ export default function AdminHandoversPage() {
 
   const [form, setForm] = useState(initialHandoverForm);
 
+  // Complete Handover Modal state
+  const [completeTarget, setCompleteTarget] = useState<Handover | null>(null);
+  const [completeAddress, setCompleteAddress] = useState("Flagship Showroom Hub");
+  const [completeSubmitting, setCompleteSubmitting] = useState(false);
+  const [completeError, setCompleteError] = useState<string | null>(null);
+
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
@@ -57,17 +63,41 @@ export default function AdminHandoversPage() {
     loadData();
   }, [loadData]);
 
-  const markHandedOver = async (id: string) => {
-    const deliveryAddress = prompt("Delivery / Showroom handover location:", "Flagship Showroom Hub") || undefined;
-    await adminFetch(`/admin/handovers/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify({
-        status: "HANDED_OVER",
-        documentsVerified: true,
-        deliveryAddress,
-      }),
-    });
-    loadData();
+  const openCompleteModal = (handover: Handover) => {
+    setCompleteError(null);
+    setCompleteAddress(handover.deliveryAddress || "Flagship Showroom Hub");
+    setCompleteTarget(handover);
+  };
+
+  const closeCompleteModal = () => {
+    if (completeSubmitting) return;
+    setCompleteTarget(null);
+    setCompleteError(null);
+  };
+
+  const handleConfirmComplete = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!completeTarget) return;
+    setCompleteError(null);
+    setCompleteSubmitting(true);
+    try {
+      await adminFetch(`/admin/handovers/${completeTarget.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          status: "HANDED_OVER",
+          documentsVerified: true,
+          deliveryAddress: completeAddress.trim() || undefined,
+        }),
+      });
+      setCompleteTarget(null);
+      await loadData();
+    } catch (err) {
+      setCompleteError(
+        err instanceof Error ? err.message : "Failed to complete handover"
+      );
+    } finally {
+      setCompleteSubmitting(false);
+    }
   };
 
   const validateHandoverForm = (): FieldErrors<HandoverField> => ({
@@ -115,10 +145,10 @@ export default function AdminHandoversPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             Vehicle Sales &amp; Handover
           </h1>
-          <p className="text-xs text-slate-500">
+          <p className="mt-1 text-sm text-slate-500">
             Track direct customer sales and approved dealer auction wins through final vehicle handover.
           </p>
         </div>
@@ -160,17 +190,18 @@ export default function AdminHandoversPage() {
                       ? `Auction Win (${h.auction?.auctionCode || ""})`
                       : `Direct Sale (${h.booking?.bookingCode || "Manual"})`}
                   </span>
-                  <h3 className="text-base font-bold text-slate-900">
+                  <h3 className="mt-0.5 text-base font-bold text-slate-900">
                     {h?.vehicle?.title}
                   </h3>
-                  <p className="text-xs text-slate-600">
-                    Buyer/Dealer: <strong>{h?.buyerName}</strong> • {h?.buyerPhone}
+                  <p className="mt-0.5 text-sm text-slate-600">
+                    Buyer/Dealer: <strong className="text-slate-800">{h?.buyerName}</strong> •{" "}
+                    {h?.buyerPhone}
                   </p>
                   <p className="mt-1 text-sm font-bold text-slate-900">
                     Final Agreed Value: {formatPrice(h.finalPrice)}
                   </p>
                   {h.deliveryAddress && (
-                    <p className="text-xs text-slate-500">
+                    <p className="mt-0.5 text-xs text-slate-500">
                       Location: {h.deliveryAddress}
                     </p>
                   )}
@@ -194,8 +225,8 @@ export default function AdminHandoversPage() {
 
                 {h.status === "PENDING_HANDOVER" && (
                   <button
-                    onClick={() => markHandedOver(h.id)}
-                    className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                    onClick={() => openCompleteModal(h)}
+                    className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
                   >
                     Complete Handover
                   </button>
@@ -203,6 +234,110 @@ export default function AdminHandoversPage() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Complete Handover Modal */}
+      {completeTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="complete-handover-title"
+        >
+          <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
+              <div className="flex items-start gap-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+                  <PackageCheck className="h-5 w-5" />
+                </div>
+                <div>
+                  <h2
+                    id="complete-handover-title"
+                    className="text-lg font-bold text-slate-900"
+                  >
+                    Complete Vehicle Handover
+                  </h2>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Confirm delivery details &amp; mark handover complete
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={closeCompleteModal}
+                disabled={completeSubmitting}
+                className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50"
+                aria-label="Close modal"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmComplete} className="mt-4 space-y-4">
+              <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-blue-600">
+                    {completeTarget.saleType === "AUCTION"
+                      ? `Auction Win (${completeTarget.auction?.auctionCode || ""})`
+                      : `Direct Sale (${completeTarget.booking?.bookingCode || "Manual"})`}
+                  </span>
+                  <span className="text-sm font-bold text-slate-900">
+                    {formatPrice(completeTarget.finalPrice)}
+                  </span>
+                </div>
+                <p className="mt-1 text-sm font-semibold text-slate-900">
+                  {completeTarget.vehicle?.title}
+                </p>
+                <p className="mt-1 text-slate-600">
+                  Buyer/Dealer:{" "}
+                  <strong className="text-slate-800">{completeTarget.buyerName}</strong>
+                  {completeTarget.buyerPhone && completeTarget.buyerPhone !== "N/A"
+                    ? ` • ${completeTarget.buyerPhone}`
+                    : ""}
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 px-3.5 py-2.5 text-xs font-medium text-emerald-800">
+                Completing handover marks documents as verified and updates the vehicle status to HANDED_OVER.
+              </div>
+
+              <Input
+                label="Delivery / Showroom Handover Location"
+                leftIcon={<MapPin className="h-4 w-4" />}
+                value={completeAddress}
+                onChange={(e) => setCompleteAddress(e.target.value)}
+                placeholder="Flagship Showroom Hub"
+              />
+
+              {completeError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-700"
+                >
+                  {completeError}
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={closeCompleteModal}
+                  disabled={completeSubmitting}
+                  className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={completeSubmitting}
+                  className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50"
+                >
+                  {completeSubmitting ? "Completing..." : "Complete Handover"}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
 

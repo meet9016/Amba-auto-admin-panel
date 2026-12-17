@@ -74,8 +74,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             <ShieldCheck className="h-5 w-5" />
           </div>
           <div>
-            <p className="text-sm font-bold text-white">AutoVault Admin</p>
-            <p className="text-[10px] uppercase tracking-wider text-slate-400">
+            <p className="text-base font-bold leading-tight text-white">AutoVault Admin</p>
+            <p className="text-xs font-medium text-slate-400">
               Control Center
             </p>
           </div>
@@ -92,13 +92,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
+                className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-[15px] font-medium transition ${
                   active
                     ? "bg-blue-600 text-white shadow-sm"
-                    : "text-slate-400 hover:bg-slate-900 hover:text-white"
+                    : "text-slate-300 hover:bg-slate-900 hover:text-white"
                 }`}
               >
-                <Icon className="h-4 w-4" />
+                <Icon className="h-[18px] w-[18px]" />
                 {item.label}
               </Link>
             );
@@ -107,17 +107,17 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
         <div className="border-t border-slate-800 p-4">
           <div className="mb-3 rounded-xl bg-slate-900 p-3">
-            <p className="text-xs font-semibold text-white">{admin.name}</p>
-            <p className="truncate text-[11px] text-slate-400">{admin.email}</p>
+            <p className="text-sm font-semibold text-white">{admin.name}</p>
+            <p className="truncate text-xs text-slate-400">{admin.email}</p>
           </div>
           <button
             onClick={() => {
               logout();
               router.push("/login");
             }}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-800 py-2 text-xs font-semibold text-slate-300 transition hover:bg-slate-900 hover:text-white"
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-800 py-2.5 text-sm font-semibold text-slate-200 transition hover:bg-slate-900 hover:text-white"
           >
-            <LogOut className="h-3.5 w-3.5" />
+            <LogOut className="h-4 w-4" />
             Sign Out
           </button>
         </div>
@@ -141,13 +141,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                     key={item.href}
                     href={item.href}
                     onClick={() => setSidebarOpen(false)}
-                    className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium ${
+                    className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-medium ${
                       pathname === item.href
                         ? "bg-blue-600 text-white"
-                        : "text-slate-400 hover:bg-slate-900 hover:text-white"
+                        : "text-slate-300 hover:bg-slate-900 hover:text-white"
                     }`}
                   >
-                    <Icon className="h-4 w-4" />
+                    <Icon className="h-[18px] w-[18px]" />
                     {item.label}
                   </Link>
                 );
@@ -171,7 +171,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             >
               <Menu className="h-5 w-5" />
             </button>
-            <h2 className="text-sm font-semibold text-slate-700">
+            <h2 className="text-base font-semibold text-slate-800">
               {navItems.find((n) =>
                 n.href === "/" ? pathname === "/" : pathname.startsWith(n.href)
               )?.label || "Admin Workspace"}
@@ -193,9 +193,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             </Link>
             <Link
               href="/auctions"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-600"
+              className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-600"
             >
-              <Gavel className="h-3.5 w-3.5" />
+              <Gavel className="h-4 w-4" />
               Live Auctions
             </Link>
           </div>

@@ -219,51 +219,51 @@ export default function AdminDashboardPage() {
       <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 sm:flex-row sm:items-center">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-xl font-bold text-slate-900">
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
               Operations Control Center
             </h1>
             {liveAuctionsCount > 0 && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-600/20">
-                <Radio className="h-3 w-3 animate-pulse" />
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-600/20">
+                <Radio className="h-3.5 w-3.5 animate-pulse" />
                 {liveAuctionsCount} Live Auction{liveAuctionsCount > 1 ? "s" : ""}
               </span>
             )}
             {pendingDealers > 0 && (
               <Link
                 href="/customers"
-                className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 ring-1 ring-amber-600/20 hover:bg-amber-100"
+                className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700 ring-1 ring-amber-600/20 hover:bg-amber-100"
               >
-                <ShieldAlert className="h-3 w-3" />
+                <ShieldAlert className="h-3.5 w-3.5" />
                 {pendingDealers} Dealer{pendingDealers > 1 ? "s" : ""} Pending Approval
               </Link>
             )}
           </div>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-sm text-slate-500">
             Real-time snapshot of inventory, dealer auctions, customer bookings, and handovers.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             onClick={() => loadDashboard(true)}
             disabled={refreshing}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
+            <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
             Refresh
           </button>
           <Link
             href="/vehicles"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-blue-700"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700"
           >
-            <Plus className="h-3.5 w-3.5" />
+            <Plus className="h-4 w-4" />
             Manage Vehicles
           </Link>
           <Link
             href="/auctions"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-800"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800"
           >
-            <Gavel className="h-3.5 w-3.5" />
+            <Gavel className="h-4 w-4" />
             Auctions
           </Link>
         </div>
@@ -274,7 +274,7 @@ export default function AdminDashboardPage() {
         <div className="rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-slate-300 hover:shadow-xs">
           <div className="flex items-start justify-between">
             <div>
-              <span className="text-xs font-medium text-slate-500">Total Inventory</span>
+              <span className="text-sm font-medium text-slate-500">Total Inventory</span>
               <p className="mt-2 text-3xl font-bold tracking-tight text-slate-900">
                 {data.summary.totalVehicles}
               </p>
@@ -284,10 +284,10 @@ export default function AdminDashboardPage() {
             </div>
           </div>
           <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-3 text-xs text-slate-600">
-            <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-0.5 font-medium">
+            <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 font-medium">
               <Car className="h-3.5 w-3.5 text-blue-600" /> {data.summary.carsCount} Cars
             </span>
-            <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-0.5 font-medium">
+            <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 font-medium">
               <Bike className="h-3.5 w-3.5 text-indigo-600" /> {data.summary.bikesCount} Bikes
             </span>
           </div>
@@ -296,7 +296,7 @@ export default function AdminDashboardPage() {
         <div className="rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-slate-300 hover:shadow-xs">
           <div className="flex items-start justify-between">
             <div>
-              <span className="text-xs font-medium text-slate-500">
+              <span className="text-sm font-medium text-slate-500">
                 Customers &amp; Dealers
               </span>
               <p className="mt-2 text-3xl font-bold tracking-tight text-slate-900">
@@ -307,15 +307,15 @@ export default function AdminDashboardPage() {
               <Users className="h-5 w-5" />
             </div>
           </div>
-          <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-600">
+          <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-sm text-slate-600">
             <span>
               Approved Dealers: <strong className="text-slate-900">{approvedDealers}</strong>
             </span>
             <Link
               href="/customers"
-              className="inline-flex items-center gap-0.5 font-semibold text-blue-600 hover:underline"
+              className="inline-flex items-center gap-0.5 text-xs font-semibold text-blue-600 hover:underline"
             >
-              View <ArrowUpRight className="h-3 w-3" />
+              View <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           </div>
         </div>
@@ -323,7 +323,7 @@ export default function AdminDashboardPage() {
         <div className="rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-slate-300 hover:shadow-xs">
           <div className="flex items-start justify-between">
             <div>
-              <span className="text-xs font-medium text-slate-500">Pending Handovers</span>
+              <span className="text-sm font-medium text-slate-500">Pending Handovers</span>
               <p className="mt-2 text-3xl font-bold tracking-tight text-slate-900">
                 {data.summary.pendingHandovers}
               </p>
@@ -332,13 +332,13 @@ export default function AdminDashboardPage() {
               <PackageCheck className="h-5 w-5" />
             </div>
           </div>
-          <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-xs">
+          <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-sm">
             <span className="text-slate-500">Awaiting delivery</span>
             <Link
               href="/handovers"
-              className="inline-flex items-center gap-1 font-semibold text-blue-600 hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline"
             >
-              Manage Handovers <ArrowUpRight className="h-3 w-3" />
+              Manage Handovers <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           </div>
         </div>
@@ -346,7 +346,7 @@ export default function AdminDashboardPage() {
         <div className="rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-slate-300 hover:shadow-xs">
           <div className="flex items-start justify-between">
             <div>
-              <span className="text-xs font-medium text-slate-500">Open Enquiries</span>
+              <span className="text-sm font-medium text-slate-500">Open Enquiries</span>
               <p className="mt-2 text-3xl font-bold tracking-tight text-slate-900">
                 {data.summary.openEnquiries}
               </p>
@@ -355,13 +355,13 @@ export default function AdminDashboardPage() {
               <MessageSquare className="h-5 w-5" />
             </div>
           </div>
-          <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-xs">
+          <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-sm">
             <span className="text-slate-500">Customer messages</span>
             <Link
               href="/content"
-              className="inline-flex items-center gap-1 font-semibold text-blue-600 hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline"
             >
-              Reply Now <ArrowUpRight className="h-3 w-3" />
+              Reply Now <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           </div>
         </div>
@@ -371,16 +371,16 @@ export default function AdminDashboardPage() {
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="rounded-2xl border border-slate-200 bg-white p-5">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-slate-900">Inventory by Status</h3>
+            <h3 className="text-base font-bold text-slate-900">Inventory by Status</h3>
             <Link
               href="/vehicles"
-              className="text-xs font-semibold text-blue-600 hover:underline"
+              className="text-sm font-semibold text-blue-600 hover:underline"
             >
               Inventory
             </Link>
           </div>
           {data.vehiclesByStatus.length === 0 ? (
-            <p className="mt-6 text-center text-xs text-slate-400">
+            <p className="mt-6 text-center text-sm text-slate-400">
               No vehicles in inventory yet.
             </p>
           ) : (
@@ -391,7 +391,7 @@ export default function AdminDashboardPage() {
                 const barColor = VEHICLE_BAR_COLORS[item.status] || "bg-blue-600";
                 return (
                   <div key={item.status}>
-                    <div className="flex items-center justify-between text-xs font-medium">
+                    <div className="flex items-center justify-between text-sm font-medium">
                       <span className="text-slate-700">
                         {formatStatusLabel(item.status)}
                       </span>
@@ -415,13 +415,13 @@ export default function AdminDashboardPage() {
 
         <div className="rounded-2xl border border-slate-200 bg-white p-5">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-slate-900">Bookings Overview</h3>
-            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
+            <h3 className="text-base font-bold text-slate-900">Bookings Overview</h3>
+            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
               {totalBookings} total
             </span>
           </div>
           {data.bookingsByStatus.length === 0 ? (
-            <p className="mt-6 text-center text-xs text-slate-400">
+            <p className="mt-6 text-center text-sm text-slate-400">
               No booking records yet.
             </p>
           ) : (
@@ -431,7 +431,7 @@ export default function AdminDashboardPage() {
                   key={b.status}
                   className={`rounded-xl border p-3.5 ${getTileTone(b.status)}`}
                 >
-                  <p className="truncate text-[11px] font-semibold text-slate-600">
+                  <p className="truncate text-xs font-semibold text-slate-600">
                     {formatStatusLabel(b.status)}
                   </p>
                   <p className="mt-1 text-2xl font-bold text-slate-900">
@@ -445,13 +445,13 @@ export default function AdminDashboardPage() {
 
         <div className="rounded-2xl border border-slate-200 bg-white p-5">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-slate-900">Auctions Overview</h3>
-            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
+            <h3 className="text-base font-bold text-slate-900">Auctions Overview</h3>
+            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
               {totalAuctions} total
             </span>
           </div>
           {data.auctionsByStatus.length === 0 ? (
-            <p className="mt-6 text-center text-xs text-slate-400">
+            <p className="mt-6 text-center text-sm text-slate-400">
               No auctions created yet.
             </p>
           ) : (
@@ -461,7 +461,7 @@ export default function AdminDashboardPage() {
                   key={a.status}
                   className={`rounded-xl border p-3.5 ${getTileTone(a.status)}`}
                 >
-                  <p className="truncate text-[11px] font-semibold text-slate-600">
+                  <p className="truncate text-xs font-semibold text-slate-600">
                     {formatStatusLabel(a.status)}
                   </p>
                   <p className="mt-1 text-2xl font-bold text-slate-900">
@@ -478,20 +478,20 @@ export default function AdminDashboardPage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="rounded-2xl border border-slate-200 bg-white p-5">
           <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
-            <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+            <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
               <Gavel className="h-4 w-4 text-blue-600" />
               Active &amp; Pending-Approval Auctions
             </h3>
             <Link
               href="/auctions"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline"
+              className="inline-flex items-center gap-1 text-sm font-semibold text-blue-600 hover:underline"
             >
-              View All <ArrowUpRight className="h-3.5 w-3.5" />
+              View All <ArrowUpRight className="h-4 w-4" />
             </Link>
           </div>
           <div className="space-y-3">
             {data.liveAuctions.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500">
+              <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">
                 No active or scheduled auctions right now.
               </div>
             ) : (
@@ -507,10 +507,10 @@ export default function AdminDashboardPage() {
                       className="h-12 w-16 rounded-lg object-cover"
                     />
                     <div className="min-w-0">
-                      <p className="truncate text-xs font-bold text-slate-900">
+                      <p className="truncate text-sm font-bold text-slate-900">
                         {a.vehicle?.title || "Vehicle Unavailable"}
                       </p>
-                      <p className="truncate text-[11px] text-slate-500">
+                      <p className="truncate text-xs text-slate-500">
                         {a.auctionCode} • {a._count?.bids ?? 0} bids
                         {a.highestBidder
                           ? ` • ${
@@ -523,14 +523,14 @@ export default function AdminDashboardPage() {
                   </div>
                   <div className="shrink-0 text-right">
                     <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${getStatusBadgeClass(
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${getStatusBadgeClass(
                         a.status
                       )}`}
                     >
                       {a.status === "LIVE" && <Radio className="h-2.5 w-2.5 animate-pulse" />}
                       {formatStatusLabel(a.status)}
                     </span>
-                    <p className="mt-1 text-xs font-bold text-slate-900">
+                    <p className="mt-1 text-sm font-bold text-slate-900">
                       {formatPrice(a.currentHighestBid ?? a.startingPrice)}
                     </p>
                   </div>
@@ -542,20 +542,20 @@ export default function AdminDashboardPage() {
 
         <div className="rounded-2xl border border-slate-200 bg-white p-5">
           <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
-            <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+            <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
               <CalendarCheck2 className="h-4 w-4 text-emerald-600" />
               Recent Free Booking Requests
             </h3>
             <Link
               href="/bookings"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline"
+              className="inline-flex items-center gap-1 text-sm font-semibold text-blue-600 hover:underline"
             >
-              Manage <ArrowUpRight className="h-3.5 w-3.5" />
+              Manage <ArrowUpRight className="h-4 w-4" />
             </Link>
           </div>
           <div className="space-y-3">
             {data.recentBookings.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500">
+              <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">
                 No recent booking requests yet.
               </div>
             ) : (
@@ -565,16 +565,16 @@ export default function AdminDashboardPage() {
                   className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 p-3"
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-bold text-slate-900">
+                    <p className="truncate text-sm font-bold text-slate-900">
                       {b.vehicle?.title || "Vehicle Unavailable"}
                     </p>
-                    <p className="truncate text-[11px] text-slate-500">
+                    <p className="truncate text-xs text-slate-500">
                       {b.customer?.name || "Customer"} • {b.bookingCode}
                       {b.vehicle?.price ? ` • ${formatPrice(b.vehicle.price)}` : ""}
                     </p>
                   </div>
                   <span
-                    className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold ${getStatusBadgeClass(
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${getStatusBadgeClass(
                       b.status
                     )}`}
                   >
@@ -590,19 +590,19 @@ export default function AdminDashboardPage() {
       {/* Recent Activity Log */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5">
         <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-3">
-          <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+          <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
             <Activity className="h-4 w-4 text-slate-600" />
             Recent System Activity Logs
           </h3>
           <Link
             href="/reports"
-            className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline"
+            className="inline-flex items-center gap-1 text-sm font-semibold text-blue-600 hover:underline"
           >
-            Full Logs <ArrowUpRight className="h-3.5 w-3.5" />
+            Full Logs <ArrowUpRight className="h-4 w-4" />
           </Link>
         </div>
         {data.recentActivity.length === 0 ? (
-          <p className="py-6 text-center text-xs text-slate-400">
+          <p className="py-6 text-center text-sm text-slate-400">
             No recent system activity recorded.
           </p>
         ) : (
@@ -610,20 +610,20 @@ export default function AdminDashboardPage() {
             {data.recentActivity.map((log) => (
               <div
                 key={log.id}
-                className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs"
+                className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
               >
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-lg bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-800">
+                  <span className="rounded-lg bg-slate-100 px-2.5 py-0.5 font-mono text-xs font-semibold text-slate-800">
                     {log.action}
                   </span>
-                  <span className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700">
+                  <span className="rounded-md bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700">
                     {log.entityType}
                   </span>
                   <span className="text-slate-500">
                     by <strong className="font-medium text-slate-700">{log.actor?.name || log.actorRole}</strong>
                   </span>
                 </div>
-                <span className="text-[11px] text-slate-400">
+                <span className="text-xs text-slate-400">
                   {new Date(log.createdAt).toLocaleString()}
                 </span>
               </div>

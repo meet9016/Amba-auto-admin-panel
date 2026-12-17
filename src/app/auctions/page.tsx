@@ -146,10 +146,10 @@ export default function AdminAuctionsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             Live Dealer Auctions
           </h1>
-          <p className="text-xs text-slate-500">
+          <p className="mt-1 text-sm text-slate-500">
             Schedule auctions, monitor real-time dealer bidding, and approve or reschedule results.
           </p>
         </div>
@@ -190,7 +190,7 @@ export default function AdminAuctionsPage() {
                     {a.auctionCode} • Round {a.roundNumber}
                   </span>
                   <span
-                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                       a.status === "LIVE"
                         ? "bg-emerald-50 text-emerald-700"
                         : a.status === "ENDED_PENDING_APPROVAL"
@@ -211,7 +211,7 @@ export default function AdminAuctionsPage() {
                     className="h-16 w-24 rounded-xl object-cover"
                   />
                   <div>
-                    <h3 className="line-clamp-1 text-sm font-bold text-slate-900">
+                    <h3 className="line-clamp-1 text-base font-bold text-slate-900">
                       {a.vehicle.title}
                     </h3>
                     <p className="text-xs text-slate-500">
@@ -220,9 +220,9 @@ export default function AdminAuctionsPage() {
                   </div>
                 </div>
 
-                <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3 text-xs">
+                <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3 text-sm">
                   <div>
-                    <p className="text-slate-500">
+                    <p className="text-xs text-slate-500">
                       {a.status === "APPROVED"
                         ? "Winning Bid"
                         : a.status === "ENDED_PENDING_APPROVAL"
@@ -234,7 +234,7 @@ export default function AdminAuctionsPage() {
                     </p>
                   </div>
                   <div>
-                    <p className="text-slate-500">Total Bids</p>
+                    <p className="text-xs text-slate-500">Total Bids</p>
                     <p className="font-bold text-slate-900">{a._count?.bids ?? 0}</p>
                   </div>
                 </div>
@@ -250,7 +250,7 @@ export default function AdminAuctionsPage() {
                     }`}
                   >
                     <Trophy
-                      className={`h-3.5 w-3.5 shrink-0 ${
+                      className={`h-4 w-4 shrink-0 ${
                         a.status === "APPROVED"
                           ? "text-emerald-600"
                           : a.status === "ENDED_PENDING_APPROVAL"
@@ -286,9 +286,9 @@ export default function AdminAuctionsPage() {
               <div className="mt-4 flex items-center gap-2 border-t border-slate-100 pt-4">
                 <Link
                   href={`/auctions/${a.id}`}
-                  className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-slate-900 py-2 text-xs font-semibold text-white hover:bg-blue-600"
+                  className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-slate-900 py-2.5 text-sm font-semibold text-white hover:bg-blue-600"
                 >
-                  <Gavel className="h-3.5 w-3.5" />
+                  <Gavel className="h-4 w-4" />
                   Open Live Monitor
                 </Link>
                 {a.status === "SCHEDULED" && (
@@ -299,10 +299,10 @@ export default function AdminAuctionsPage() {
                       });
                       loadData();
                     }}
-                    className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                    className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3.5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
                     title="Start Now"
                   >
-                    <Play className="h-3.5 w-3.5" />
+                    <Play className="h-4 w-4" />
                     Start
                   </button>
                 )}

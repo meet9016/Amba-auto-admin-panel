@@ -12,7 +12,13 @@ import {
 } from "lucide-react";
 import { adminFetch } from "@/lib/api";
 import { formatPrice } from "@/lib/format";
-import { MediaImage, Select, Textarea } from "@/components/ui";
+import {
+  MediaImage,
+  Pagination,
+  Select,
+  Textarea,
+  usePagination,
+} from "@/components/ui";
 import { Booking } from "@/types";
 
 type BookingActionStatus = "CONFIRMED" | "REJECTED" | "CANCELLED" | "COMPLETED";
@@ -172,6 +178,11 @@ export default function AdminBookingsPage() {
   const carBookings = bookings.filter((b) => b.vehicle?.type === "CAR");
   const bikeBookings = bookings.filter((b) => b.vehicle?.type === "BIKE");
   const visibleBookings = activeTab === "CAR" ? carBookings : bikeBookings;
+  const bookingPagination = usePagination(
+    visibleBookings,
+    10,
+    `${activeTab}|${statusFilter}`
+  );
 
   const activeMeta = pendingAction ? ACTION_META[pendingAction.status] : null;
   const ActiveIcon = activeMeta?.Icon;
@@ -180,10 +191,10 @@ export default function AdminBookingsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             Free Vehicle Bookings
           </h1>
-          <p className="text-xs text-slate-500">
+          <p className="mt-1 text-sm text-slate-500">
             Confirming a booking locks the vehicle and automatically rejects competing pending requests.
           </p>
         </div>
@@ -230,9 +241,10 @@ export default function AdminBookingsPage() {
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+      <div className="flex h-[calc(100vh-16rem)] min-h-[320px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white lg:h-[calc(100vh-14rem)]">
+        <div className="min-h-0 flex-1 overflow-auto">
+          <table className="w-full text-left text-sm">
+          <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
             <tr>
               <th className="px-4 py-3">Booking &amp; Vehicle</th>
               <th className="px-4 py-3">Customer</th>
@@ -258,7 +270,7 @@ export default function AdminBookingsPage() {
                 </td>
               </tr>
             ) : (
-              visibleBookings.map((b) => (
+              bookingPagination.paginatedItems.map((b) => (
                 <tr key={b.id} className="hover:bg-slate-50/70">
                   <td className="px-4 py-3.5">
                     <div className="flex items-center gap-3">
@@ -268,7 +280,7 @@ export default function AdminBookingsPage() {
                         className="h-12 w-18 shrink-0 rounded-lg object-cover"
                       />
                       <div className="min-w-0">
-                        <p className="text-[11px] font-semibold text-blue-600">
+                        <p className="text-xs font-semibold text-blue-600">
                           {b.bookingCode} • {b.vehicle.status}
                         </p>
                         <p className="font-semibold text-slate-900">
@@ -278,12 +290,12 @@ export default function AdminBookingsPage() {
                     </div>
                   </td>
 
-                  <td className="px-4 py-3.5 text-xs text-slate-600">
-                    <p className="text-sm font-semibold text-slate-900">
+                  <td className="px-4 py-3.5 text-sm text-slate-600">
+                    <p className="font-semibold text-slate-900">
                       {b.customer.name}
                     </p>
-                    <p>{b.customer.email}</p>
-                    <p className="text-slate-500">
+                    <p className="text-xs">{b.customer.email}</p>
+                    <p className="text-xs text-slate-500">
                       {b.phone && b.phone !== "N/A" ? b.phone : "—"}
                     </p>
                   </td>
@@ -292,9 +304,9 @@ export default function AdminBookingsPage() {
                     {formatPrice(b.vehicle.price)}
                   </td>
 
-                  <td className="max-w-[240px] px-4 py-3.5 text-xs text-slate-600">
+                  <td className="max-w-[240px] px-4 py-3.5 text-sm text-slate-600">
                     {b.customerNotes || b.adminNotes ? (
-                      <div className="space-y-1">
+                      <div className="space-y-1 text-xs">
                         {b.customerNotes && (
                           <p className="line-clamp-2 text-slate-600">
                             <span className="font-semibold text-slate-700">Customer:</span>{" "}
@@ -315,7 +327,7 @@ export default function AdminBookingsPage() {
 
                   <td className="px-4 py-3.5 whitespace-nowrap">
                     <span
-                      className={`inline-flex rounded-full border px-2.5 py-1 text-[11px] font-semibold ${STATUS_BADGE_MAP[b.status]
+                      className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${STATUS_BADGE_MAP[b.status]
                         }`}
                     >
                       {b.status}
@@ -328,16 +340,16 @@ export default function AdminBookingsPage() {
                         <>
                           <button
                             onClick={() => openActionModal(b, "CONFIRMED")}
-                            className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700"
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-[13px] font-semibold text-white transition hover:bg-emerald-700"
                           >
-                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            <CheckCircle2 className="h-4 w-4" />
                             Confirm Booking
                           </button>
                           <button
                             onClick={() => openActionModal(b, "REJECTED")}
-                            className="inline-flex items-center gap-1 rounded-xl border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-50"
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 px-3.5 py-2 text-[13px] font-semibold text-rose-600 transition hover:bg-rose-50"
                           >
-                            <XCircle className="h-3.5 w-3.5" />
+                            <XCircle className="h-4 w-4" />
                             Reject
                           </button>
                         </>
@@ -347,13 +359,13 @@ export default function AdminBookingsPage() {
                         <>
                           <button
                             onClick={() => openActionModal(b, "COMPLETED")}
-                            className="rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-700"
+                            className="rounded-xl bg-blue-600 px-3.5 py-2 text-[13px] font-semibold text-white transition hover:bg-blue-700"
                           >
                             Mark Sold / Ready for Handover
                           </button>
                           <button
                             onClick={() => openActionModal(b, "CANCELLED")}
-                            className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                            className="rounded-xl border border-slate-200 px-3.5 py-2 text-[13px] font-semibold text-slate-700 transition hover:bg-slate-50"
                           >
                             Cancel
                           </button>
@@ -370,6 +382,20 @@ export default function AdminBookingsPage() {
             )}
           </tbody>
         </table>
+        </div>
+        {!loading && (
+          <Pagination
+            className="shrink-0"
+            page={bookingPagination.page}
+            pageSize={bookingPagination.pageSize}
+            totalItems={bookingPagination.totalItems}
+            totalPages={bookingPagination.totalPages}
+            startItem={bookingPagination.startItem}
+            endItem={bookingPagination.endItem}
+            onPageChange={bookingPagination.setPage}
+            onPageSizeChange={bookingPagination.setPageSize}
+          />
+        )}
       </div>
 
       {/* Professional Booking Status Confirmation Modal */}

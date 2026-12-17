@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { Activity, Download, FileBarChart2 } from "lucide-react";
 import { adminFetch } from "@/lib/api";
 import { downloadCsv, formatPrice } from "@/lib/format";
+import { Pagination, usePagination } from "@/components/ui";
 
 interface ReportsResponse {
   inventorySummary: {
@@ -50,6 +51,7 @@ interface ActivityLogRow {
 export default function AdminReportsPage() {
   const [reports, setReports] = useState<ReportsResponse | null>(null);
   const [logs, setLogs] = useState<ActivityLogRow[]>([]);
+  const inventoryPagination = usePagination(reports?.inventorySummary ?? [], 5);
 
   useEffect(() => {
     Promise.all([
@@ -69,10 +71,10 @@ export default function AdminReportsPage() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             Business Reports &amp; Audit Logs
           </h1>
-          <p className="text-xs text-slate-500">
+          <p className="mt-1 text-sm text-slate-500">
             Export inventory, auction performance, handover records, and inspect activity logs.
           </p>
         </div>
@@ -96,9 +98,9 @@ export default function AdminReportsPage() {
                 }))
               )
             }
-            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
           >
-            <Download className="h-3.5 w-3.5" /> Export Auctions CSV
+            <Download className="h-4 w-4" /> Export Auctions CSV
           </button>
           <button
             onClick={() =>
@@ -114,55 +116,72 @@ export default function AdminReportsPage() {
                 }))
               )
             }
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
           >
-            <Download className="h-3.5 w-3.5" /> Export Sales/Handovers CSV
+            <Download className="h-4 w-4" /> Export Sales/Handovers CSV
           </button>
         </div>
       </div>
 
       {/* Inventory & Booking Summary */}
       <div className="grid gap-6 lg:grid-cols-2">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5">
-          <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-            <FileBarChart2 className="h-4 w-4 text-blue-600" />
-            Inventory Breakdown
-          </h2>
-          <table className="mt-4 w-full text-left text-xs">
-            <thead className="border-b border-slate-200 text-slate-500">
-              <tr>
-                <th className="py-2">Type</th>
-                <th className="py-2">Status</th>
-                <th className="py-2">Count</th>
-                <th className="py-2">Avg Price</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {reports.inventorySummary.map((row, idx) => (
-                <tr key={idx}>
-                  <td className="py-2 font-semibold">{row.type}</td>
-                  <td className="py-2">{row.status}</td>
-                  <td className="py-2 font-bold">{row._count._all}</td>
-                  <td className="py-2">{formatPrice(Math.round(row._avg.price || 0))}</td>
+        <div className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white">
+          <div className="p-5 pb-3">
+            <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+              <FileBarChart2 className="h-4 w-4 text-blue-600" />
+              Inventory Breakdown
+            </h2>
+          </div>
+          <div className="max-h-64 flex-1 overflow-auto px-5">
+            <table className="w-full text-left text-sm">
+              <thead className="sticky top-0 z-10 border-b border-slate-200 bg-white text-xs uppercase text-slate-500">
+                <tr>
+                  <th className="py-2">Type</th>
+                  <th className="py-2">Status</th>
+                  <th className="py-2">Count</th>
+                  <th className="py-2">Avg Price</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {inventoryPagination.paginatedItems.map((row, idx) => (
+                  <tr key={idx}>
+                    <td className="py-2.5 font-semibold">{row.type}</td>
+                    <td className="py-2.5">{row.status}</td>
+                    <td className="py-2.5 font-bold">{row._count._all}</td>
+                    <td className="py-2.5">{formatPrice(Math.round(row._avg.price || 0))}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Pagination
+            compact
+            className="shrink-0"
+            pageSizeOptions={[5, 10, 20]}
+            page={inventoryPagination.page}
+            pageSize={inventoryPagination.pageSize}
+            totalItems={inventoryPagination.totalItems}
+            totalPages={inventoryPagination.totalPages}
+            startItem={inventoryPagination.startItem}
+            endItem={inventoryPagination.endItem}
+            onPageChange={inventoryPagination.setPage}
+            onPageSizeChange={inventoryPagination.setPageSize}
+          />
         </div>
 
         <div className="rounded-2xl border border-slate-200 bg-white p-5">
-          <h2 className="text-sm font-bold text-slate-900">Auction Performance</h2>
+          <h2 className="text-base font-bold text-slate-900">Auction Performance</h2>
           <div className="mt-4 max-h-64 space-y-2 overflow-y-auto">
             {reports.auctionSummary.map((a) => (
               <div
                 key={a.id}
-                className="flex items-center justify-between rounded-xl bg-slate-50 p-3 text-xs"
+                className="flex items-center justify-between rounded-xl bg-slate-50 p-3 text-sm"
               >
                 <div>
                   <p className="font-bold text-slate-900">
                     {a.vehicle.title} (R{a.roundNumber})
                   </p>
-                  <p className="text-slate-500">
+                  <p className="text-xs text-slate-500">
                     {a.auctionCode} • {a._count.bids} bids • {a.status}
                   </p>
                 </div>
@@ -170,7 +189,7 @@ export default function AdminReportsPage() {
                   <p className="font-bold text-slate-900">
                     {a.currentHighestBid ? formatPrice(a.currentHighestBid) : "No bids"}
                   </p>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-xs text-slate-500">
                     Start: {formatPrice(a.startingPrice)}
                   </p>
                 </div>
@@ -182,21 +201,21 @@ export default function AdminReportsPage() {
 
       {/* Activity Logs */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5">
-        <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+        <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
           <Activity className="h-4 w-4 text-slate-600" />
           System Audit &amp; Activity Logs
         </h2>
-        <div className="mt-4 max-h-96 overflow-y-auto divide-y divide-slate-100 text-xs">
+        <div className="mt-4 max-h-96 overflow-y-auto divide-y divide-slate-100 text-sm">
           {logs.map((l) => (
             <div key={l.id} className="flex flex-wrap justify-between gap-2 py-2.5">
               <div>
                 <span className="font-bold text-slate-900">{l.action}</span>
-                <span className="ml-2 text-slate-500">
+                <span className="ml-2 text-xs text-slate-500">
                   {l.entityType} ({l.entityId.slice(0, 8)}…) •{" "}
                   {l.actor?.name || l.actorRole}
                 </span>
               </div>
-              <span className="text-slate-400">
+              <span className="text-xs text-slate-400">
                 {new Date(l.createdAt).toLocaleString()}
               </span>
             </div>

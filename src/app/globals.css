@@ -1,0 +1,14 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-poppins: "Poppins", system-ui, -apple-system, sans-serif;
+  }
+
+  body {
+    font-family: var(--font-poppins);
+    background-color: #f1f5f9;
+    color: #0f172a;
+    -webkit-font-smoothing: antialiased;
+  }
+}

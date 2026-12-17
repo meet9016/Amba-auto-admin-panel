@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   CheckCircle2,
+  Copy,
   Edit3,
   Eye,
   EyeOff,
@@ -130,6 +131,8 @@ export default function AdminVehiclesPage() {
     isVerified: true,
   });
   const [saving, setSaving] = useState(false);
+  const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
+  const [tableError, setTableError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors<VehicleField>>({});
   const [docError, setDocError] = useState<string | null>(null);
@@ -353,13 +356,70 @@ export default function AdminVehiclesPage() {
     loadVehicles();
   };
 
+  const handleDuplicate = async (v: Vehicle) => {
+    setTableError(null);
+    setDuplicatingId(v.id);
+    try {
+      const suffix = " (Copy)";
+      const maxBaseLen = 150 - suffix.length;
+      const baseTitle = v.title.trim();
+      const duplicateTitle =
+        baseTitle.length > maxBaseLen
+          ? `${baseTitle.slice(0, maxBaseLen).trimEnd()}${suffix}`
+          : `${baseTitle}${suffix}`;
+
+      await adminFetch("/admin/vehicles", {
+        method: "POST",
+        body: JSON.stringify({
+          type: v.type,
+          title: duplicateTitle,
+          brand: v.brand,
+          model: v.model,
+          variant: v.variant || undefined,
+          year: v.year,
+          price: v.price,
+          mileageKm: v.mileageKm,
+          fuelType: v.fuelType,
+          transmission: v.transmission,
+          engineCc: v.engineCc ?? null,
+          color: v.color,
+          ownersCount: v.ownersCount ?? 1,
+          registrationNumber: v.registrationNumber,
+          registrationCity: v.registrationCity,
+          description: v.description,
+          highlights: v.highlights || [],
+          specifications: v.specifications || {},
+          isPublished: false,
+          isFeatured: false,
+          images: (v.images || []).map((img, i) => ({
+            url: img.url,
+            isPrimary: img.isPrimary,
+            sortOrder: i,
+          })),
+          documents: (v.documents || []).map((d) => ({
+            docType: d.docType,
+            title: d.title,
+            fileUrl: d.fileUrl,
+            isVerified: d.isVerified,
+          })),
+        }),
+      });
+      await loadVehicles();
+    } catch (err) {
+      setTableError(err instanceof Error ? err.message : "Failed to duplicate vehicle");
+    } finally {
+      setDuplicatingId(null);
+    }
+  };
+
   const handleDelete = async (id: string) => {
     if (!confirm("Delete this vehicle permanently?")) return;
+    setTableError(null);
     try {
       await adminFetch(`/admin/vehicles/${id}`, { method: "DELETE" });
       loadVehicles();
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Cannot delete vehicle");
+      setTableError(err instanceof Error ? err.message : "Cannot delete vehicle");
     }
   };
 
@@ -401,6 +461,12 @@ export default function AdminVehiclesPage() {
           containerClassName="min-w-[150px]"
         />
       </div>
+
+      {tableError && (
+        <div className="rounded-xl bg-rose-50 p-3 text-xs font-semibold text-rose-700">
+          {tableError}
+        </div>
+      )}
 
       {/* Table */}
       <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
@@ -480,6 +546,14 @@ export default function AdminVehiclesPage() {
                         title="Edit"
                       >
                         <Edit3 className="h-4 w-4" />
+                      </button>
+                      <button
+                        onClick={() => handleDuplicate(v)}
+                        disabled={duplicatingId === v.id}
+                        className="rounded-lg border border-blue-200 p-2 text-blue-600 hover:bg-blue-50 disabled:opacity-50"
+                        title="Duplicate"
+                      >
+                        <Copy className="h-4 w-4" />
                       </button>
                       <button
                         onClick={() => handleDelete(v.id)}

@@ -3,24 +3,39 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, PackageCheck, Plus, X } from "lucide-react";
 import { adminFetch } from "@/lib/api";
-import { formatPrice, resolveMediaUrl } from "@/lib/format";
+import { formatPrice } from "@/lib/format";
+import {
+  FieldErrors,
+  hasErrors,
+  validatePhone,
+  validatePositiveNumber,
+  validateRequiredText,
+} from "@/lib/validation";
+import { Input, MediaImage, Select, Textarea } from "@/components/ui";
 import { Handover, Vehicle } from "@/types";
+
+type HandoverField = "vehicleId" | "buyerName" | "buyerPhone" | "finalPrice";
+
+const initialHandoverForm = {
+  vehicleId: "",
+  buyerName: "",
+  buyerPhone: "",
+  finalPrice: "",
+  deliveryAddress: "",
+  documentsVerified: false,
+  notes: "",
+};
 
 export default function AdminHandoversPage() {
   const [handovers, setHandovers] = useState<Handover[]>([]);
   const [eligibleVehicles, setEligibleVehicles] = useState<Vehicle[]>([]);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<FieldErrors<HandoverField>>({});
 
-  const [form, setForm] = useState({
-    vehicleId: "",
-    buyerName: "",
-    buyerPhone: "",
-    finalPrice: 0,
-    deliveryAddress: "",
-    documentsVerified: true,
-    notes: "",
-  });
+  const [form, setForm] = useState(initialHandoverForm);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -55,17 +70,45 @@ export default function AdminHandoversPage() {
     loadData();
   };
 
+  const validateHandoverForm = (): FieldErrors<HandoverField> => ({
+    vehicleId: !form.vehicleId ? "Please select a vehicle" : undefined,
+    buyerName: validateRequiredText(form.buyerName, "Buyer full name", 2, 100),
+    buyerPhone: validatePhone(form.buyerPhone, "Buyer phone"),
+    finalPrice: validatePositiveNumber(form.finalPrice, "Final price"),
+  });
+
   const handleCreateHandover = async (e: React.FormEvent) => {
     e.preventDefault();
-    await adminFetch("/admin/handovers", {
-      method: "POST",
-      body: JSON.stringify({
-        ...form,
-        finalPrice: Number(form.finalPrice),
-      }),
-    });
-    setModalOpen(false);
-    loadData();
+    setSubmitError(null);
+    const nextErrors = validateHandoverForm();
+    setErrors(nextErrors);
+    if (hasErrors(nextErrors)) return;
+
+    setSubmitting(true);
+    try {
+      await adminFetch("/admin/handovers", {
+        method: "POST",
+        body: JSON.stringify({
+          vehicleId: form.vehicleId,
+          buyerName: form.buyerName.trim(),
+          buyerPhone: form.buyerPhone.trim(),
+          finalPrice: Number(form.finalPrice),
+          deliveryAddress: form.deliveryAddress.trim() || undefined,
+          documentsVerified: form.documentsVerified,
+          notes: form.notes.trim() || undefined,
+        }),
+      });
+      setModalOpen(false);
+      setForm(initialHandoverForm);
+      setErrors({});
+      loadData();
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error ? err.message : "Failed to create handover record"
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -81,13 +124,9 @@ export default function AdminHandoversPage() {
         </div>
         <button
           onClick={() => {
-            if (eligibleVehicles[0]) {
-              setForm({
-                ...form,
-                vehicleId: eligibleVehicles[0].id,
-                finalPrice: eligibleVehicles[0].price,
-              });
-            }
+            setForm(initialHandoverForm);
+            setErrors({});
+            setSubmitError(null);
             setModalOpen(true);
           }}
           className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
@@ -111,9 +150,8 @@ export default function AdminHandoversPage() {
               className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 lg:flex-row lg:items-center"
             >
               <div className="flex items-start gap-4">
-                <img
-                  src={resolveMediaUrl(h.vehicle.images?.[0]?.url)}
-                  alt=""
+                <MediaImage
+                  url={h?.vehicle?.images?.[0]?.url}
                   className="h-20 w-28 rounded-xl object-cover"
                 />
                 <div>
@@ -123,10 +161,10 @@ export default function AdminHandoversPage() {
                       : `Direct Sale (${h.booking?.bookingCode || "Manual"})`}
                   </span>
                   <h3 className="text-base font-bold text-slate-900">
-                    {h.vehicle.title}
+                    {h?.vehicle?.title}
                   </h3>
                   <p className="text-xs text-slate-600">
-                    Buyer/Dealer: <strong>{h.buyerName}</strong> • {h.buyerPhone}
+                    Buyer/Dealer: <strong>{h?.buyerName}</strong> • {h?.buyerPhone}
                   </p>
                   <p className="mt-1 text-sm font-bold text-slate-900">
                     Final Agreed Value: {formatPrice(h.finalPrice)}
@@ -141,11 +179,10 @@ export default function AdminHandoversPage() {
 
               <div className="flex items-center gap-3">
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
-                    h.status === "HANDED_OVER"
-                      ? "bg-emerald-50 text-emerald-700"
-                      : "bg-amber-50 text-amber-700"
-                  }`}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${h.status === "HANDED_OVER"
+                    ? "bg-emerald-50 text-emerald-700"
+                    : "bg-amber-50 text-amber-700"
+                    }`}
                 >
                   {h.status === "HANDED_OVER" ? (
                     <CheckCircle2 className="h-3.5 w-3.5" />
@@ -180,70 +217,105 @@ export default function AdminHandoversPage() {
                 <X className="h-5 w-5 text-slate-500" />
               </button>
             </div>
-            <form onSubmit={handleCreateHandover} className="mt-4 space-y-3.5">
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
-                  Vehicle *
-                </label>
-                <select
-                  required
-                  value={form.vehicleId}
-                  onChange={(e) => {
-                    const v = eligibleVehicles.find((x) => x.id === e.target.value);
-                    setForm({
-                      ...form,
-                      vehicleId: e.target.value,
-                      finalPrice: v ? v.price : form.finalPrice,
-                    });
-                  }}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                >
-                  <option value="">-- Select Vehicle --</option>
-                  {eligibleVehicles.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.title} ({v.status})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <input
+            <form noValidate onSubmit={handleCreateHandover} className="mt-4 space-y-3.5">
+              <Select
+                label="Vehicle"
                 required
-                placeholder="Buyer Full Name *"
+                placeholder="-- Select Vehicle --"
+                value={form.vehicleId}
+                error={errors.vehicleId}
+                onChange={(e) => {
+                  const v = eligibleVehicles.find((x) => x.id === e.target.value);
+                  setForm({
+                    ...form,
+                    vehicleId: e.target.value,
+                    finalPrice: v ? String(v.price) : form.finalPrice,
+                  });
+                  setErrors((prev) => ({
+                    ...prev,
+                    vehicleId: undefined,
+                    ...(v ? { finalPrice: undefined } : {}),
+                  }));
+                }}
+                options={eligibleVehicles.map((v) => ({
+                  value: v.id,
+                  label: `${v.title} (${v.status})`,
+                }))}
+              />
+              <Input
+                label="Buyer Full Name"
+                required
+                placeholder="Enter buyer or dealer name"
                 value={form.buyerName}
-                onChange={(e) => setForm({ ...form, buyerName: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                error={errors.buyerName}
+                onChange={(e) => {
+                  setForm({ ...form, buyerName: e.target.value });
+                  setErrors((prev) => ({ ...prev, buyerName: undefined }));
+                }}
               />
-              <input
+              <Input
+                label="Buyer Phone"
                 required
-                placeholder="Buyer Phone *"
+                type="tel"
+                placeholder="e.g., 9876543210"
                 value={form.buyerPhone}
-                onChange={(e) => setForm({ ...form, buyerPhone: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                error={errors.buyerPhone}
+                onChange={(e) => {
+                  setForm({ ...form, buyerPhone: e.target.value });
+                  setErrors((prev) => ({ ...prev, buyerPhone: undefined }));
+                }}
               />
-              <input
+              <Input
+                label="Final Price (INR)"
                 required
                 type="number"
-                placeholder="Final Price *"
+                min={1}
+                step={1}
+                placeholder="e.g., 450000"
                 value={form.finalPrice}
-                onChange={(e) =>
-                  setForm({ ...form, finalPrice: Number(e.target.value) })
-                }
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                error={errors.finalPrice}
+                onChange={(e) => {
+                  setForm({ ...form, finalPrice: e.target.value });
+                  setErrors((prev) => ({ ...prev, finalPrice: undefined }));
+                }}
               />
-              <input
-                placeholder="Handover Address"
+              <Input
+                label="Handover Address"
+                placeholder="Showroom or delivery address (optional)"
                 value={form.deliveryAddress}
                 onChange={(e) =>
                   setForm({ ...form, deliveryAddress: e.target.value })
                 }
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
               />
+              <Textarea
+                label="Notes"
+                rows={2}
+                placeholder="Optional handover notes"
+                value={form.notes}
+                onChange={(e) => setForm({ ...form, notes: e.target.value })}
+              />
+              <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={form.documentsVerified}
+                  onChange={(e) =>
+                    setForm({ ...form, documentsVerified: e.target.checked })
+                  }
+                  className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                />
+                Documents verified for handover
+              </label>
+              {submitError && (
+                <p className="rounded-xl bg-rose-50 p-3 text-xs font-medium text-rose-700">
+                  {submitError}
+                </p>
+              )}
               <button
                 type="submit"
-                disabled={!form.vehicleId}
-                className="w-full rounded-xl bg-blue-600 py-2.5 text-sm font-semibold text-white disabled:opacity-40"
+                disabled={submitting}
+                className="w-full rounded-xl bg-blue-600 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
               >
-                Create Handover Record
+                {submitting ? "Creating..." : "Create Handover Record"}
               </button>
             </form>
           </div>

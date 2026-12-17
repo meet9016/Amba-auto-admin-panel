@@ -10,14 +10,15 @@ export function formatPrice(amount?: number | null): string {
   }).format(amount);
 }
 
-export function resolveMediaUrl(url?: string | null): string {
-  if (!url) {
-    return "https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=800&q=80";
+export function resolveMediaUrl(url?: string | null): string | null {
+  const trimmed = url?.trim();
+  if (!trimmed) {
+    return null;
   }
-  if (url.startsWith("http://") || url.startsWith("https://")) {
-    return url;
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+    return trimmed;
   }
-  return `${BACKEND_URL}${url.startsWith("/") ? url : `/${url}`}`;
+  return `${BACKEND_URL}${trimmed.startsWith("/") ? trimmed : `/${trimmed}`}`;
 }
 
 export function downloadCsv(filename: string, rows: Record<string, unknown>[]) {

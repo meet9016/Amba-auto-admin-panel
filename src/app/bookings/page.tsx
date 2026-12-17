@@ -3,8 +3,18 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, XCircle } from "lucide-react";
 import { adminFetch } from "@/lib/api";
-import { formatPrice, resolveMediaUrl } from "@/lib/format";
+import { formatPrice } from "@/lib/format";
+import { MediaImage, Select } from "@/components/ui";
 import { Booking } from "@/types";
+
+const bookingFilterOptions = [
+  { value: "", label: "All Statuses" },
+  { value: "PENDING", label: "Pending" },
+  { value: "CONFIRMED", label: "Confirmed" },
+  { value: "COMPLETED", label: "Completed" },
+  { value: "REJECTED", label: "Rejected" },
+  { value: "CANCELLED", label: "Cancelled" },
+];
 
 export default function AdminBookingsPage() {
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -57,18 +67,13 @@ export default function AdminBookingsPage() {
             Confirming a booking locks the vehicle and automatically rejects competing pending requests.
           </p>
         </div>
-        <select
+        <Select
+          aria-label="Filter bookings by status"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm"
-        >
-          <option value="">All Statuses</option>
-          <option value="PENDING">Pending</option>
-          <option value="CONFIRMED">Confirmed</option>
-          <option value="COMPLETED">Completed</option>
-          <option value="REJECTED">Rejected</option>
-          <option value="CANCELLED">Cancelled</option>
-        </select>
+          options={bookingFilterOptions}
+          containerClassName="min-w-[170px]"
+        />
       </div>
 
       {actionError && (
@@ -91,9 +96,8 @@ export default function AdminBookingsPage() {
               className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 lg:flex-row lg:items-center"
             >
               <div className="flex items-start gap-4">
-                <img
-                  src={resolveMediaUrl(b.vehicle.images?.[0]?.url)}
-                  alt=""
+                <MediaImage
+                  url={b.vehicle.images?.[0]?.url}
                   className="h-20 w-28 rounded-xl object-cover"
                 />
                 <div>

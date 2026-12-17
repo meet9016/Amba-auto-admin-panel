@@ -3,6 +3,35 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Building2, CheckCircle2, Plus, ShieldBan, UserCheck, Users, X } from "lucide-react";
 import { adminFetch } from "@/lib/api";
+import {
+  FieldErrors,
+  hasErrors,
+  validateEmail,
+  validatePhone,
+  validateRequiredText,
+} from "@/lib/validation";
+import { Input } from "@/components/ui";
+
+type DealerField =
+  | "dealershipName"
+  | "name"
+  | "email"
+  | "phone"
+  | "city"
+  | "licenseNumber"
+  | "password"
+  | "address";
+
+const emptyDealerForm = {
+  name: "",
+  email: "",
+  phone: "",
+  city: "",
+  password: "",
+  dealershipName: "",
+  licenseNumber: "",
+  address: "",
+};
 
 interface CustomerRow {
   id: string;
@@ -37,16 +66,10 @@ export default function CustomersAndDealersPage() {
   const [customers, setCustomers] = useState<CustomerRow[]>([]);
   const [dealers, setDealers] = useState<DealerRow[]>([]);
   const [dealerModal, setDealerModal] = useState(false);
-  const [dealerForm, setDealerForm] = useState({
-    name: "",
-    email: "",
-    phone: "",
-    city: "",
-    password: "",
-    dealershipName: "",
-    licenseNumber: "",
-    address: "",
-  });
+  const [dealerForm, setDealerForm] = useState(emptyDealerForm);
+  const [dealerErrors, setDealerErrors] = useState<FieldErrors<DealerField>>({});
+  const [dealerSubmitError, setDealerSubmitError] = useState<string | null>(null);
+  const [dealerSubmitting, setDealerSubmitting] = useState(false);
 
   const loadAll = useCallback(async () => {
     const [c, d] = await Promise.all([
@@ -80,24 +103,61 @@ export default function CustomersAndDealersPage() {
     loadAll();
   };
 
+  const validateDealerForm = (): FieldErrors<DealerField> => ({
+    dealershipName: validateRequiredText(
+      dealerForm.dealershipName,
+      "Dealership name",
+      2,
+      120
+    ),
+    name: validateRequiredText(dealerForm.name, "Contact person name", 2, 100),
+    email: validateEmail(dealerForm.email, "Email"),
+    phone: validatePhone(dealerForm.phone, "Phone"),
+    city: validateRequiredText(dealerForm.city, "City", 2, 60),
+    licenseNumber: validateRequiredText(
+      dealerForm.licenseNumber,
+      "License / GST number",
+      3,
+      60
+    ),
+    password: validateRequiredText(dealerForm.password, "Password", 6, 100),
+    address: validateRequiredText(dealerForm.address, "Address", 5, 300),
+  });
+
   const handleAddDealer = async (e: React.FormEvent) => {
     e.preventDefault();
-    await adminFetch("/admin/dealers", {
-      method: "POST",
-      body: JSON.stringify({ ...dealerForm, approvalStatus: "APPROVED" }),
-    });
-    setDealerModal(false);
-    setDealerForm({
-      name: "",
-      email: "",
-      phone: "",
-      city: "",
-      password: "",
-      dealershipName: "",
-      licenseNumber: "",
-      address: "",
-    });
-    loadAll();
+    setDealerSubmitError(null);
+    const nextErrors = validateDealerForm();
+    setDealerErrors(nextErrors);
+    if (hasErrors(nextErrors)) return;
+
+    setDealerSubmitting(true);
+    try {
+      await adminFetch("/admin/dealers", {
+        method: "POST",
+        body: JSON.stringify({
+          name: dealerForm.name.trim(),
+          email: dealerForm.email.trim(),
+          phone: dealerForm.phone.trim(),
+          city: dealerForm.city.trim(),
+          password: dealerForm.password,
+          dealershipName: dealerForm.dealershipName.trim(),
+          licenseNumber: dealerForm.licenseNumber.trim(),
+          address: dealerForm.address.trim(),
+          approvalStatus: "APPROVED",
+        }),
+      });
+      setDealerModal(false);
+      setDealerForm(emptyDealerForm);
+      setDealerErrors({});
+      loadAll();
+    } catch (err) {
+      setDealerSubmitError(
+        err instanceof Error ? err.message : "Failed to create dealer"
+      );
+    } finally {
+      setDealerSubmitting(false);
+    }
   };
 
   return (
@@ -130,7 +190,12 @@ export default function CustomersAndDealersPage() {
 
         {tab === "dealers" && (
           <button
-            onClick={() => setDealerModal(true)}
+            onClick={() => {
+              setDealerForm(emptyDealerForm);
+              setDealerErrors({});
+              setDealerSubmitError(null);
+              setDealerModal(true);
+            }}
             className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
           >
             <Plus className="h-4 w-4" />
@@ -271,78 +336,111 @@ export default function CustomersAndDealersPage() {
                 <X className="h-5 w-5 text-slate-500" />
               </button>
             </div>
-            <form onSubmit={handleAddDealer} className="mt-4 grid gap-3 sm:grid-cols-2">
-              <input
+            <form noValidate onSubmit={handleAddDealer} className="mt-4 grid gap-3 sm:grid-cols-2">
+              <Input
+                label="Dealership Name"
                 required
-                placeholder="Dealership Name *"
+                containerClassName="sm:col-span-2"
+                placeholder="e.g., Amba Motors Hub"
                 value={dealerForm.dealershipName}
-                onChange={(e) =>
-                  setDealerForm({ ...dealerForm, dealershipName: e.target.value })
-                }
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm sm:col-span-2"
+                error={dealerErrors.dealershipName}
+                onChange={(e) => {
+                  setDealerForm({ ...dealerForm, dealershipName: e.target.value });
+                  setDealerErrors((prev) => ({ ...prev, dealershipName: undefined }));
+                }}
               />
-              <input
+              <Input
+                label="Contact Person Name"
                 required
-                placeholder="Contact Person Name *"
+                placeholder="Full name"
                 value={dealerForm.name}
-                onChange={(e) => setDealerForm({ ...dealerForm, name: e.target.value })}
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                error={dealerErrors.name}
+                onChange={(e) => {
+                  setDealerForm({ ...dealerForm, name: e.target.value });
+                  setDealerErrors((prev) => ({ ...prev, name: undefined }));
+                }}
               />
-              <input
+              <Input
+                label="Email"
                 required
                 type="email"
-                placeholder="Email *"
+                placeholder="dealer@example.com"
                 value={dealerForm.email}
-                onChange={(e) => setDealerForm({ ...dealerForm, email: e.target.value })}
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                error={dealerErrors.email}
+                onChange={(e) => {
+                  setDealerForm({ ...dealerForm, email: e.target.value });
+                  setDealerErrors((prev) => ({ ...prev, email: undefined }));
+                }}
               />
-              <input
+              <Input
+                label="Phone"
                 required
-                placeholder="Phone *"
+                type="tel"
+                placeholder="e.g., 9876543210"
                 value={dealerForm.phone}
-                onChange={(e) => setDealerForm({ ...dealerForm, phone: e.target.value })}
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                error={dealerErrors.phone}
+                onChange={(e) => {
+                  setDealerForm({ ...dealerForm, phone: e.target.value });
+                  setDealerErrors((prev) => ({ ...prev, phone: undefined }));
+                }}
               />
-              <input
+              <Input
+                label="City"
                 required
-                placeholder="City *"
+                placeholder="e.g., Ahmedabad"
                 value={dealerForm.city}
-                onChange={(e) => setDealerForm({ ...dealerForm, city: e.target.value })}
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                error={dealerErrors.city}
+                onChange={(e) => {
+                  setDealerForm({ ...dealerForm, city: e.target.value });
+                  setDealerErrors((prev) => ({ ...prev, city: undefined }));
+                }}
               />
-              <input
+              <Input
+                label="License / GST Number"
                 required
-                placeholder="License / GST Number *"
+                placeholder="e.g., 24ABCDE1234F1Z5"
                 value={dealerForm.licenseNumber}
-                onChange={(e) =>
-                  setDealerForm({ ...dealerForm, licenseNumber: e.target.value })
-                }
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                error={dealerErrors.licenseNumber}
+                onChange={(e) => {
+                  setDealerForm({ ...dealerForm, licenseNumber: e.target.value });
+                  setDealerErrors((prev) => ({ ...prev, licenseNumber: undefined }));
+                }}
               />
-              <input
+              <Input
+                label="Password"
                 required
                 type="password"
-                placeholder="Password *"
+                placeholder="Min 6 characters"
                 value={dealerForm.password}
-                onChange={(e) =>
-                  setDealerForm({ ...dealerForm, password: e.target.value })
-                }
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                error={dealerErrors.password}
+                onChange={(e) => {
+                  setDealerForm({ ...dealerForm, password: e.target.value });
+                  setDealerErrors((prev) => ({ ...prev, password: undefined }));
+                }}
               />
-              <input
+              <Input
+                label="Address"
                 required
-                placeholder="Address *"
+                containerClassName="sm:col-span-2"
+                placeholder="Full dealership street address"
                 value={dealerForm.address}
-                onChange={(e) =>
-                  setDealerForm({ ...dealerForm, address: e.target.value })
-                }
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm sm:col-span-2"
+                error={dealerErrors.address}
+                onChange={(e) => {
+                  setDealerForm({ ...dealerForm, address: e.target.value });
+                  setDealerErrors((prev) => ({ ...prev, address: undefined }));
+                }}
               />
+              {dealerSubmitError && (
+                <p className="rounded-xl bg-rose-50 p-3 text-xs font-medium text-rose-700 sm:col-span-2">
+                  {dealerSubmitError}
+                </p>
+              )}
               <button
                 type="submit"
-                className="rounded-xl bg-blue-600 py-2.5 text-sm font-semibold text-white sm:col-span-2"
+                disabled={dealerSubmitting}
+                className="rounded-xl bg-blue-600 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50 sm:col-span-2"
               >
-                Create &amp; Approve Dealer
+                {dealerSubmitting ? "Creating..." : "Create & Approve Dealer"}
               </button>
             </form>
           </div>

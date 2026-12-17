@@ -68,7 +68,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen bg-slate-100">
       {/* Desktop Sidebar */}
-      <aside className="hidden w-64 shrink-0 flex-col bg-slate-950 text-slate-300 lg:flex">
+      <aside className="hidden w-64 shrink-0 flex-col bg-slate-950 text-slate-300 lg:sticky lg:top-0 lg:flex lg:h-screen lg:overflow-hidden">
         <div className="flex h-16 items-center gap-2.5 border-b border-slate-800 px-5">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white">
             <ShieldCheck className="h-5 w-5" />

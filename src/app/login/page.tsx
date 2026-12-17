@@ -4,21 +4,38 @@ import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Lock, Mail, ShieldCheck } from "lucide-react";
 import { useAdminAuth } from "@/context/AdminAuthContext";
+import {
+  FieldErrors,
+  hasErrors,
+  validateEmail,
+  validateRequiredText,
+} from "@/lib/validation";
+import { Input } from "@/components/ui";
+
+type LoginField = "email" | "password";
 
 export default function AdminLoginPage() {
   const { login } = useAdminAuth();
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors<LoginField>>({});
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    const nextErrors: FieldErrors<LoginField> = {
+      email: validateEmail(email, "Admin email"),
+      password: validateRequiredText(password, "Password", 6, 100),
+    };
+    setFieldErrors(nextErrors);
+    if (hasErrors(nextErrors)) return;
+
     setLoading(true);
     try {
-      await login(email, password);
+      await login(email.trim(), password);
       router.push("/");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Invalid admin credentials");
@@ -42,40 +59,38 @@ export default function AdminLoginPage() {
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-          <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-300">
-              Admin Email
-            </label>
-            <div className="relative">
-              <Mail className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="admin@autovault.com"
-                className="w-full rounded-xl border border-slate-700 bg-slate-800 py-2.5 pl-10 pr-3 text-sm text-white outline-none focus:border-blue-500"
-              />
-            </div>
-          </div>
+        <form noValidate onSubmit={handleSubmit} className="mt-6 space-y-4">
+          <Input
+            label="Admin Email"
+            variant="dark"
+            required
+            type="email"
+            leftIcon={<Mail className="h-4 w-4 text-slate-500" />}
+            value={email}
+            error={fieldErrors.email}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setFieldErrors((prev) => ({ ...prev, email: undefined }));
+            }}
+            placeholder="admin@autovault.com"
+            className="py-2.5"
+          />
 
-          <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-300">
-              Password
-            </label>
-            <div className="relative">
-              <Lock className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full rounded-xl border border-slate-700 bg-slate-800 py-2.5 pl-10 pr-3 text-sm text-white outline-none focus:border-blue-500"
-              />
-            </div>
-          </div>
+          <Input
+            label="Password"
+            variant="dark"
+            required
+            type="password"
+            leftIcon={<Lock className="h-4 w-4 text-slate-500" />}
+            value={password}
+            error={fieldErrors.password}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              setFieldErrors((prev) => ({ ...prev, password: undefined }));
+            }}
+            placeholder="••••••••"
+            className="py-2.5"
+          />
 
           {error && (
             <div className="rounded-xl bg-rose-500/15 p-3 text-xs font-medium text-rose-300">
@@ -100,6 +115,8 @@ export default function AdminLoginPage() {
               onClick={() => {
                 setEmail("admin@autovault.com");
                 setPassword("Admin@123");
+                setFieldErrors({});
+                setError(null);
               }}
               className="font-semibold text-blue-400 hover:underline"
             >

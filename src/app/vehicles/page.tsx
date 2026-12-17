@@ -15,30 +15,98 @@ import {
   X,
 } from "lucide-react";
 import { adminFetch, uploadAdminFile } from "@/lib/api";
-import { formatPrice, resolveMediaUrl } from "@/lib/format";
+import { formatPrice } from "@/lib/format";
+import {
+  FieldErrors,
+  hasErrors,
+  validatePositiveNumber,
+  validateRequiredText,
+} from "@/lib/validation";
+import { Input, MediaImage, Select, Textarea } from "@/components/ui";
 import { Vehicle, VehicleDocument, VehicleImage } from "@/types";
 
+type VehicleField =
+  | "type"
+  | "title"
+  | "brand"
+  | "model"
+  | "variant"
+  | "year"
+  | "price"
+  | "mileageKm"
+  | "fuelType"
+  | "transmission"
+  | "engineCc"
+  | "color"
+  | "registrationNumber"
+  | "registrationCity"
+  | "description";
+
+const vehicleTypeFilterOptions = [
+  { value: "", label: "All Types" },
+  { value: "CAR", label: "Cars Only" },
+  { value: "BIKE", label: "Bikes Only" },
+];
+
+const vehicleTypeOptions = [
+  { value: "CAR", label: "Car" },
+  { value: "BIKE", label: "Bike" },
+];
+
+const fuelTypeOptions = [
+  { value: "PETROL", label: "Petrol" },
+  { value: "DIESEL", label: "Diesel" },
+  { value: "ELECTRIC", label: "Electric" },
+  { value: "CNG", label: "CNG" },
+  { value: "HYBRID", label: "Hybrid" },
+];
+
+const transmissionOptions = [
+  { value: "MANUAL", label: "Manual" },
+  { value: "AUTOMATIC", label: "Automatic" },
+  { value: "CVT", label: "CVT" },
+  { value: "DCT", label: "DCT" },
+];
+
+const docTypeOptions = [
+  { value: "RC", label: "RC" },
+  { value: "INSURANCE", label: "Insurance" },
+  { value: "PUC", label: "PUC" },
+  { value: "SERVICE_HISTORY", label: "Service History" },
+  { value: "INSPECTION", label: "Inspection Report" },
+  { value: "OTHER", label: "Other" },
+];
+
+const vehicleStatusOptions = [
+  { value: "AVAILABLE", label: "AVAILABLE" },
+  { value: "BOOKED", label: "BOOKED" },
+  { value: "IN_AUCTION", label: "IN_AUCTION" },
+  { value: "SOLD", label: "SOLD" },
+  { value: "HANDED_OVER", label: "HANDED_OVER" },
+  { value: "ARCHIVED", label: "ARCHIVED" },
+];
+
 const emptyVehicleForm = {
-  type: "CAR" as "CAR" | "BIKE",
+  type: "" as "" | "CAR" | "BIKE",
   title: "",
   brand: "",
   model: "",
   variant: "",
-  year: 2023,
-  price: 500000,
-  mileageKm: 10000,
-  fuelType: "PETROL" as Vehicle["fuelType"],
-  transmission: "MANUAL" as Vehicle["transmission"],
-  engineCc: 1197,
+  year: "",
+  price: "",
+  mileageKm: "",
+  fuelType: "" as "" | Vehicle["fuelType"],
+  transmission: "" as "" | Vehicle["transmission"],
+  engineCc: "",
   color: "",
   ownersCount: 1,
   registrationNumber: "",
   registrationCity: "",
   description: "",
   highlightsText: "",
-  specsText: "BodyType: Hatchback\nInsurance: Comprehensive",
+  specsText: "",
   status: "AVAILABLE" as Vehicle["status"],
-  isPublished: true,
+  isPublished: false,
   isFeatured: false,
 };
 
@@ -63,6 +131,8 @@ export default function AdminVehiclesPage() {
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors<VehicleField>>({});
+  const [docError, setDocError] = useState<string | null>(null);
 
   const loadVehicles = useCallback(async () => {
     setLoading(true);
@@ -86,7 +156,11 @@ export default function AdminVehiclesPage() {
     setForm(emptyVehicleForm);
     setImages([]);
     setDocuments([]);
+    setNewImageUrl("");
+    setNewDoc({ docType: "RC", title: "", fileUrl: "", isVerified: true });
     setError(null);
+    setFieldErrors({});
+    setDocError(null);
     setModalOpen(true);
   };
 
@@ -98,12 +172,12 @@ export default function AdminVehiclesPage() {
       brand: v.brand,
       model: v.model,
       variant: v.variant || "",
-      year: v.year,
-      price: v.price,
-      mileageKm: v.mileageKm,
+      year: String(v.year),
+      price: String(v.price),
+      mileageKm: String(v.mileageKm),
       fuelType: v.fuelType,
       transmission: v.transmission,
-      engineCc: v.engineCc || 0,
+      engineCc: v.engineCc ? String(v.engineCc) : "",
       color: v.color,
       ownersCount: v.ownersCount,
       registrationNumber: v.registrationNumber,
@@ -119,7 +193,11 @@ export default function AdminVehiclesPage() {
     });
     setImages(v.images || []);
     setDocuments(v.documents || []);
+    setNewImageUrl("");
+    setNewDoc({ docType: "RC", title: "", fileUrl: "", isVerified: true });
     setError(null);
+    setFieldErrors({});
+    setDocError(null);
     setModalOpen(true);
   };
 
@@ -152,10 +230,50 @@ export default function AdminVehiclesPage() {
     }
   };
 
+  const validateVehicleForm = (): FieldErrors<VehicleField> => ({
+    type: !form.type ? "Please select a vehicle type" : undefined,
+    title: validateRequiredText(form.title, "Listing title", 3, 150),
+    brand: validateRequiredText(form.brand, "Brand", 1, 60),
+    model: validateRequiredText(form.model, "Model", 1, 80),
+    variant:
+      form.variant.trim().length > 80
+        ? "Variant must be at most 80 characters"
+        : undefined,
+    year: validatePositiveNumber(form.year, "Year", { min: 1980, max: 2030 }),
+    price: validatePositiveNumber(form.price, "Asking price"),
+    mileageKm: validatePositiveNumber(form.mileageKm, "Mileage", { allowZero: true }),
+    fuelType: !form.fuelType ? "Please select a fuel type" : undefined,
+    transmission: !form.transmission ? "Please select a transmission" : undefined,
+    engineCc: form.engineCc.trim()
+      ? validatePositiveNumber(form.engineCc, "Engine CC")
+      : undefined,
+    color: validateRequiredText(form.color, "Color", 2, 40),
+    registrationNumber: validateRequiredText(
+      form.registrationNumber,
+      "Registration number",
+      3,
+      30
+    ),
+    registrationCity: validateRequiredText(
+      form.registrationCity,
+      "Registration city",
+      2,
+      60
+    ),
+    description: validateRequiredText(form.description, "Description", 5, 4000),
+  });
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
     setError(null);
+    const nextErrors = validateVehicleForm();
+    setFieldErrors(nextErrors);
+    if (hasErrors(nextErrors)) {
+      setError("Please fix the highlighted validation errors before saving.");
+      return;
+    }
+
+    setSaving(true);
     try {
       const specs: Record<string, string> = {};
       form.specsText
@@ -170,22 +288,22 @@ export default function AdminVehiclesPage() {
         });
 
       const payload = {
-        type: form.type,
-        title: form.title,
-        brand: form.brand,
-        model: form.model,
-        variant: form.variant || undefined,
+        type: form.type as "CAR" | "BIKE",
+        title: form.title.trim(),
+        brand: form.brand.trim(),
+        model: form.model.trim(),
+        variant: form.variant.trim() || undefined,
         year: Number(form.year),
         price: Number(form.price),
         mileageKm: Number(form.mileageKm),
-        fuelType: form.fuelType,
-        transmission: form.transmission,
-        engineCc: form.engineCc ? Number(form.engineCc) : null,
-        color: form.color,
+        fuelType: form.fuelType as Vehicle["fuelType"],
+        transmission: form.transmission as Vehicle["transmission"],
+        engineCc: form.engineCc.trim() ? Number(form.engineCc) : null,
+        color: form.color.trim(),
         ownersCount: Number(form.ownersCount),
-        registrationNumber: form.registrationNumber,
-        registrationCity: form.registrationCity,
-        description: form.description,
+        registrationNumber: form.registrationNumber.trim(),
+        registrationCity: form.registrationCity.trim(),
+        description: form.description.trim(),
         highlights: form.highlightsText
           .split(",")
           .map((s) => s.trim())
@@ -267,24 +385,21 @@ export default function AdminVehiclesPage() {
 
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by title, brand, registration..."
-            className="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-blue-500"
-          />
-        </div>
-        <select
+        <Input
+          aria-label="Search vehicles"
+          leftIcon={<Search className="h-4 w-4" />}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search by title, brand, registration..."
+          containerClassName="flex-1 min-w-[200px]"
+        />
+        <Select
+          aria-label="Filter by vehicle type"
           value={typeFilter}
           onChange={(e) => setTypeFilter(e.target.value)}
-          className="rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
-        >
-          <option value="">All Types</option>
-          <option value="CAR">Cars Only</option>
-          <option value="BIKE">Bikes Only</option>
-        </select>
+          options={vehicleTypeFilterOptions}
+          containerClassName="min-w-[150px]"
+        />
       </div>
 
       {/* Table */}
@@ -313,9 +428,8 @@ export default function AdminVehiclesPage() {
                 <tr key={v.id} className="hover:bg-slate-50/70">
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-3">
-                      <img
-                        src={resolveMediaUrl(v.images?.[0]?.url)}
-                        alt=""
+                      <MediaImage
+                        url={v.images?.[0]?.url}
                         className="h-12 w-16 rounded-lg object-cover"
                       />
                       <div>
@@ -399,235 +513,217 @@ export default function AdminVehiclesPage() {
               </button>
             </div>
 
-            <form onSubmit={handleSave} className="mt-5 space-y-6">
+            <form noValidate onSubmit={handleSave} className="mt-5 space-y-6">
               <div className="grid gap-4 sm:grid-cols-3">
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    Vehicle Type *
-                  </label>
-                  <select
-                    value={form.type}
-                    onChange={(e) =>
-                      setForm({ ...form, type: e.target.value as "CAR" | "BIKE" })
-                    }
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                  >
-                    <option value="CAR">Car</option>
-                    <option value="BIKE">Bike</option>
-                  </select>
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    Listing Title *
-                  </label>
-                  <input
-                    required
-                    value={form.title}
-                    onChange={(e) => setForm({ ...form, title: e.target.value })}
-                    placeholder="e.g., 2022 Hyundai Creta SX Turbo"
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    Brand *
-                  </label>
-                  <input
-                    required
-                    value={form.brand}
-                    onChange={(e) => setForm({ ...form, brand: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    Model *
-                  </label>
-                  <input
-                    required
-                    value={form.model}
-                    onChange={(e) => setForm({ ...form, model: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    Variant
-                  </label>
-                  <input
-                    value={form.variant}
-                    onChange={(e) => setForm({ ...form, variant: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    Year *
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    value={form.year}
-                    onChange={(e) => setForm({ ...form, year: Number(e.target.value) })}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    Asking Price (INR) *
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    value={form.price}
-                    onChange={(e) => setForm({ ...form, price: Number(e.target.value) })}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    Mileage (KM) *
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    value={form.mileageKm}
-                    onChange={(e) =>
-                      setForm({ ...form, mileageKm: Number(e.target.value) })
-                    }
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    Fuel Type *
-                  </label>
-                  <select
-                    value={form.fuelType}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        fuelType: e.target.value as Vehicle["fuelType"],
-                      })
-                    }
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                  >
-                    <option value="PETROL">Petrol</option>
-                    <option value="DIESEL">Diesel</option>
-                    <option value="ELECTRIC">Electric</option>
-                    <option value="CNG">CNG</option>
-                    <option value="HYBRID">Hybrid</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    Transmission *
-                  </label>
-                  <select
-                    value={form.transmission}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        transmission: e.target.value as Vehicle["transmission"],
-                      })
-                    }
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                  >
-                    <option value="MANUAL">Manual</option>
-                    <option value="AUTOMATIC">Automatic</option>
-                    <option value="CVT">CVT</option>
-                    <option value="DCT">DCT</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    Engine CC
-                  </label>
-                  <input
-                    type="number"
-                    value={form.engineCc}
-                    onChange={(e) =>
-                      setForm({ ...form, engineCc: Number(e.target.value) })
-                    }
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    Color *
-                  </label>
-                  <input
-                    required
-                    value={form.color}
-                    onChange={(e) => setForm({ ...form, color: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    Registration Number *
-                  </label>
-                  <input
-                    required
-                    value={form.registrationNumber}
-                    onChange={(e) =>
-                      setForm({ ...form, registrationNumber: e.target.value })
-                    }
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    Registration City *
-                  </label>
-                  <input
-                    required
-                    value={form.registrationCity}
-                    onChange={(e) =>
-                      setForm({ ...form, registrationCity: e.target.value })
-                    }
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                  />
-                </div>
+                <Select
+                  label="Vehicle Type"
+                  required
+                  placeholder="-- Select Type --"
+                  value={form.type}
+                  error={fieldErrors.type}
+                  onChange={(e) => {
+                    setForm({ ...form, type: e.target.value as "" | "CAR" | "BIKE" });
+                    setFieldErrors((prev) => ({ ...prev, type: undefined }));
+                  }}
+                  options={vehicleTypeOptions}
+                />
+                <Input
+                  label="Listing Title"
+                  required
+                  containerClassName="sm:col-span-2"
+                  value={form.title}
+                  error={fieldErrors.title}
+                  onChange={(e) => {
+                    setForm({ ...form, title: e.target.value });
+                    setFieldErrors((prev) => ({ ...prev, title: undefined }));
+                  }}
+                  placeholder="e.g., 2022 Hyundai Creta SX Turbo"
+                />
+                <Input
+                  label="Brand"
+                  required
+                  value={form.brand}
+                  error={fieldErrors.brand}
+                  onChange={(e) => {
+                    setForm({ ...form, brand: e.target.value });
+                    setFieldErrors((prev) => ({ ...prev, brand: undefined }));
+                  }}
+                  placeholder="e.g., Hyundai"
+                />
+                <Input
+                  label="Model"
+                  required
+                  value={form.model}
+                  error={fieldErrors.model}
+                  onChange={(e) => {
+                    setForm({ ...form, model: e.target.value });
+                    setFieldErrors((prev) => ({ ...prev, model: undefined }));
+                  }}
+                  placeholder="e.g., Creta"
+                />
+                <Input
+                  label="Variant"
+                  value={form.variant}
+                  error={fieldErrors.variant}
+                  onChange={(e) => {
+                    setForm({ ...form, variant: e.target.value });
+                    setFieldErrors((prev) => ({ ...prev, variant: undefined }));
+                  }}
+                  placeholder="e.g., SX Turbo"
+                />
+                <Input
+                  label="Year"
+                  required
+                  type="number"
+                  min={1980}
+                  max={2030}
+                  placeholder="e.g., 2023"
+                  value={form.year}
+                  error={fieldErrors.year}
+                  onChange={(e) => {
+                    setForm({ ...form, year: e.target.value });
+                    setFieldErrors((prev) => ({ ...prev, year: undefined }));
+                  }}
+                />
+                <Input
+                  label="Asking Price (INR)"
+                  required
+                  type="number"
+                  min={1}
+                  step={1}
+                  placeholder="e.g., 500000"
+                  value={form.price}
+                  error={fieldErrors.price}
+                  onChange={(e) => {
+                    setForm({ ...form, price: e.target.value });
+                    setFieldErrors((prev) => ({ ...prev, price: undefined }));
+                  }}
+                />
+                <Input
+                  label="Mileage (KM)"
+                  required
+                  type="number"
+                  min={0}
+                  step={1}
+                  placeholder="e.g., 10000"
+                  value={form.mileageKm}
+                  error={fieldErrors.mileageKm}
+                  onChange={(e) => {
+                    setForm({ ...form, mileageKm: e.target.value });
+                    setFieldErrors((prev) => ({ ...prev, mileageKm: undefined }));
+                  }}
+                />
+                <Select
+                  label="Fuel Type"
+                  required
+                  placeholder="-- Select Fuel Type --"
+                  value={form.fuelType}
+                  error={fieldErrors.fuelType}
+                  onChange={(e) => {
+                    setForm({
+                      ...form,
+                      fuelType: e.target.value as "" | Vehicle["fuelType"],
+                    });
+                    setFieldErrors((prev) => ({ ...prev, fuelType: undefined }));
+                  }}
+                  options={fuelTypeOptions}
+                />
+                <Select
+                  label="Transmission"
+                  required
+                  placeholder="-- Select Transmission --"
+                  value={form.transmission}
+                  error={fieldErrors.transmission}
+                  onChange={(e) => {
+                    setForm({
+                      ...form,
+                      transmission: e.target.value as "" | Vehicle["transmission"],
+                    });
+                    setFieldErrors((prev) => ({ ...prev, transmission: undefined }));
+                  }}
+                  options={transmissionOptions}
+                />
+                <Input
+                  label="Engine CC"
+                  type="number"
+                  min={1}
+                  step={1}
+                  value={form.engineCc}
+                  error={fieldErrors.engineCc}
+                  onChange={(e) => {
+                    setForm({ ...form, engineCc: e.target.value });
+                    setFieldErrors((prev) => ({ ...prev, engineCc: undefined }));
+                  }}
+                  placeholder="Optional for EV"
+                />
+                <Input
+                  label="Color"
+                  required
+                  value={form.color}
+                  error={fieldErrors.color}
+                  onChange={(e) => {
+                    setForm({ ...form, color: e.target.value });
+                    setFieldErrors((prev) => ({ ...prev, color: undefined }));
+                  }}
+                  placeholder="e.g., Pearl White"
+                />
+                <Input
+                  label="Registration Number"
+                  required
+                  value={form.registrationNumber}
+                  error={fieldErrors.registrationNumber}
+                  onChange={(e) => {
+                    setForm({ ...form, registrationNumber: e.target.value });
+                    setFieldErrors((prev) => ({
+                      ...prev,
+                      registrationNumber: undefined,
+                    }));
+                  }}
+                  placeholder="e.g., GJ01AB1234"
+                />
+                <Input
+                  label="Registration City"
+                  required
+                  value={form.registrationCity}
+                  error={fieldErrors.registrationCity}
+                  onChange={(e) => {
+                    setForm({ ...form, registrationCity: e.target.value });
+                    setFieldErrors((prev) => ({
+                      ...prev,
+                      registrationCity: undefined,
+                    }));
+                  }}
+                  placeholder="e.g., Ahmedabad"
+                />
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    Description *
-                  </label>
-                  <textarea
-                    required
-                    rows={3}
-                    value={form.description}
-                    onChange={(e) => setForm({ ...form, description: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    Specifications (Key: Value per line)
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={form.specsText}
-                    onChange={(e) => setForm({ ...form, specsText: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
-                  Highlights (comma-separated)
-                </label>
-                <input
-                  value={form.highlightsText}
-                  onChange={(e) => setForm({ ...form, highlightsText: e.target.value })}
-                  placeholder="Sunroof, ABS, Single Owner, Service History"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                <Textarea
+                  label="Description"
+                  required
+                  rows={3}
+                  value={form.description}
+                  error={fieldErrors.description}
+                  onChange={(e) => {
+                    setForm({ ...form, description: e.target.value });
+                    setFieldErrors((prev) => ({ ...prev, description: undefined }));
+                  }}
+                  placeholder="Condition, service record, and key vehicle details..."
+                />
+                <Textarea
+                  label="Specifications (Key: Value per line)"
+                  rows={3}
+                  value={form.specsText}
+                  onChange={(e) => setForm({ ...form, specsText: e.target.value })}
                 />
               </div>
+
+              <Input
+                label="Highlights (comma-separated)"
+                value={form.highlightsText}
+                onChange={(e) => setForm({ ...form, highlightsText: e.target.value })}
+                placeholder="Sunroof, ABS, Single Owner, Service History"
+              />
 
               {/* Images Manager */}
               <div className="rounded-2xl border border-slate-200 p-4">
@@ -636,11 +732,12 @@ export default function AdminVehiclesPage() {
                   Vehicle Images ({images.length})
                 </h3>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <input
+                  <Input
+                    inputSize="sm"
+                    containerClassName="flex-1 min-w-[200px]"
                     value={newImageUrl}
                     onChange={(e) => setNewImageUrl(e.target.value)}
                     placeholder="Paste image URL or upload file..."
-                    className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs"
                   />
                   <button
                     type="button"
@@ -675,9 +772,8 @@ export default function AdminVehiclesPage() {
                   <div className="mt-3 flex flex-wrap gap-3">
                     {images.map((img, i) => (
                       <div key={i} className="relative h-20 w-28 overflow-hidden rounded-xl border border-slate-200">
-                        <img
-                          src={resolveMediaUrl(img.url)}
-                          alt=""
+                        <MediaImage
+                          url={img.url}
                           className="h-full w-full object-cover"
                         />
                         <button
@@ -702,7 +798,9 @@ export default function AdminVehiclesPage() {
                   Vehicle Documents ({documents.length})
                 </h3>
                 <div className="mt-3 grid gap-2 sm:grid-cols-4">
-                  <select
+                  <Select
+                    selectSize="sm"
+                    aria-label="Document type"
                     value={newDoc.docType}
                     onChange={(e) =>
                       setNewDoc({
@@ -710,37 +808,49 @@ export default function AdminVehiclesPage() {
                         docType: e.target.value as VehicleDocument["docType"],
                       })
                     }
-                    className="rounded-xl border border-slate-200 px-2.5 py-2 text-xs"
-                  >
-                    <option value="RC">RC</option>
-                    <option value="INSURANCE">Insurance</option>
-                    <option value="PUC">PUC</option>
-                    <option value="SERVICE_HISTORY">Service History</option>
-                    <option value="INSPECTION">Inspection Report</option>
-                    <option value="OTHER">Other</option>
-                  </select>
-                  <input
-                    value={newDoc.title}
-                    onChange={(e) => setNewDoc({ ...newDoc, title: e.target.value })}
-                    placeholder="Document title"
-                    className="rounded-xl border border-slate-200 px-2.5 py-2 text-xs"
+                    options={docTypeOptions}
                   />
-                  <input
+                  <Input
+                    inputSize="sm"
+                    value={newDoc.title}
+                    onChange={(e) => {
+                      setNewDoc({ ...newDoc, title: e.target.value });
+                      setDocError(null);
+                    }}
+                    placeholder="Document title"
+                  />
+                  <Input
+                    inputSize="sm"
                     value={newDoc.fileUrl}
-                    onChange={(e) => setNewDoc({ ...newDoc, fileUrl: e.target.value })}
+                    onChange={(e) => {
+                      setNewDoc({ ...newDoc, fileUrl: e.target.value });
+                      setDocError(null);
+                    }}
                     placeholder="Document URL or upload"
-                    className="rounded-xl border border-slate-200 px-2.5 py-2 text-xs"
                   />
                   <div className="flex gap-1.5">
-                    <label className="inline-flex cursor-pointer items-center rounded-xl border border-slate-200 px-2.5 py-2 text-xs font-medium">
+                    <label className="inline-flex cursor-pointer items-center rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-medium">
                       File
                       <input type="file" className="hidden" onChange={handleDocUpload} />
                     </label>
                     <button
                       type="button"
                       onClick={() => {
-                        if (!newDoc.title || !newDoc.fileUrl) return;
-                        setDocuments((prev) => [...prev, newDoc]);
+                        if (newDoc.title.trim().length < 2 || !newDoc.fileUrl.trim()) {
+                          setDocError(
+                            "Enter a document title (min 2 chars) and upload or paste a file URL."
+                          );
+                          return;
+                        }
+                        setDocuments((prev) => [
+                          ...prev,
+                          {
+                            ...newDoc,
+                            title: newDoc.title.trim(),
+                            fileUrl: newDoc.fileUrl.trim(),
+                          },
+                        ]);
+                        setDocError(null);
                         setNewDoc({
                           docType: "RC",
                           title: "",
@@ -748,12 +858,15 @@ export default function AdminVehiclesPage() {
                           isVerified: true,
                         });
                       }}
-                      className="flex-1 rounded-xl bg-emerald-600 px-2.5 py-2 text-xs font-semibold text-white"
+                      className="flex-1 rounded-xl bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white"
                     >
                       Add Doc
                     </button>
                   </div>
                 </div>
+                {docError && (
+                  <p className="mt-2 text-[11px] font-medium text-rose-600">{docError}</p>
+                )}
                 {documents.length > 0 && (
                   <div className="mt-3 space-y-1.5">
                     {documents.map((d, i) => (
@@ -802,7 +915,9 @@ export default function AdminVehiclesPage() {
                   Featured on Homepage
                 </label>
                 {editingId && (
-                  <select
+                  <Select
+                    selectSize="sm"
+                    aria-label="Vehicle status"
                     value={form.status}
                     onChange={(e) =>
                       setForm({
@@ -810,15 +925,8 @@ export default function AdminVehiclesPage() {
                         status: e.target.value as Vehicle["status"],
                       })
                     }
-                    className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold"
-                  >
-                    <option value="AVAILABLE">AVAILABLE</option>
-                    <option value="BOOKED">BOOKED</option>
-                    <option value="IN_AUCTION">IN_AUCTION</option>
-                    <option value="SOLD">SOLD</option>
-                    <option value="HANDED_OVER">HANDED_OVER</option>
-                    <option value="ARCHIVED">ARCHIVED</option>
-                  </select>
+                    options={vehicleStatusOptions}
+                  />
                 )}
               </div>
 

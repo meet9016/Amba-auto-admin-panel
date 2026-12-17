@@ -20,8 +20,21 @@ import {
   X,
 } from "lucide-react";
 import { adminFetch, getAdminToken } from "@/lib/api";
-import { formatPrice, resolveMediaUrl } from "@/lib/format";
+import { formatPrice } from "@/lib/format";
+import {
+  FieldErrors,
+  hasErrors,
+  validatePositiveNumber,
+} from "@/lib/validation";
+import { Input, MediaImage, Textarea } from "@/components/ui";
 import { Auction, Bid } from "@/types";
+
+type RescheduleField =
+  | "startsAt"
+  | "endsAt"
+  | "startingPrice"
+  | "bidIncrement"
+  | "notes";
 
 const BACKEND_URL =
   process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:5000";
@@ -42,9 +55,14 @@ export default function LiveAuctionMonitorPage() {
   const [rescheduleOpen, setRescheduleOpen] = useState(false);
   const [startsAt, setStartsAt] = useState("");
   const [endsAt, setEndsAt] = useState("");
-  const [startingPrice, setStartingPrice] = useState(0);
-  const [bidIncrement, setBidIncrement] = useState(0);
+  const [startingPrice, setStartingPrice] = useState("");
+  const [bidIncrement, setBidIncrement] = useState("");
   const [notes, setNotes] = useState("");
+  const [rescheduleSubmitting, setRescheduleSubmitting] = useState(false);
+  const [rescheduleError, setRescheduleError] = useState<string | null>(null);
+  const [rescheduleFieldErrors, setRescheduleFieldErrors] = useState<
+    FieldErrors<RescheduleField>
+  >({});
 
   const loadAuction = useCallback(async () => {
     if (!id) return;
@@ -148,12 +166,13 @@ export default function LiveAuctionMonitorPage() {
 
   const openReschedule = () => {
     if (!auction) return;
-    const now = new Date();
-    setStartsAt(new Date(now.getTime() + 10 * 60000).toISOString().slice(0, 16));
-    setEndsAt(new Date(now.getTime() + 70 * 60000).toISOString().slice(0, 16));
-    setStartingPrice(auction.startingPrice);
-    setBidIncrement(auction.bidIncrement);
-    setNotes("Highest bid rejected by admin; rescheduled for next round.");
+    setStartsAt("");
+    setEndsAt("");
+    setStartingPrice("");
+    setBidIncrement("");
+    setNotes("");
+    setRescheduleError(null);
+    setRescheduleFieldErrors({});
     setRescheduleOpen(true);
   };
 
@@ -172,10 +191,42 @@ export default function LiveAuctionMonitorPage() {
     }
   };
 
+  const validateRescheduleForm = (): FieldErrors<RescheduleField> => {
+    const next: FieldErrors<RescheduleField> = {
+      startsAt: !startsAt ? "New start date & time is required" : undefined,
+      endsAt: !endsAt ? "New end date & time is required" : undefined,
+      startingPrice: validatePositiveNumber(startingPrice, "Starting price", {
+        integer: false,
+      }),
+      bidIncrement: validatePositiveNumber(bidIncrement, "Bid increment", {
+        integer: false,
+      }),
+      notes:
+        notes.trim().length > 600
+          ? "Notes must be at most 600 characters"
+          : undefined,
+    };
+    if (startsAt && endsAt) {
+      const startMs = new Date(startsAt).getTime();
+      const endMs = new Date(endsAt).getTime();
+      if (Number.isNaN(startMs)) next.startsAt = "Invalid start date & time";
+      if (Number.isNaN(endMs)) next.endsAt = "Invalid end date & time";
+      if (!Number.isNaN(startMs) && !Number.isNaN(endMs) && endMs <= startMs) {
+        next.endsAt = "End date & time must be after start date & time";
+      }
+    }
+    return next;
+  };
+
   const handleRejectReschedule = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!auction) return;
-    setActionError(null);
+    setRescheduleError(null);
+    const nextErrors = validateRescheduleForm();
+    setRescheduleFieldErrors(nextErrors);
+    if (hasErrors(nextErrors)) return;
+
+    setRescheduleSubmitting(true);
     try {
       const res = await adminFetch<{ newAuction: Auction }>(
         `/admin/auctions/${auction.id}/reject-reschedule`,
@@ -186,14 +237,16 @@ export default function LiveAuctionMonitorPage() {
             endsAt: new Date(endsAt).toISOString(),
             startingPrice: Number(startingPrice),
             bidIncrement: Number(bidIncrement),
-            notes,
+            notes: notes.trim() || undefined,
           }),
         }
       );
       setRescheduleOpen(false);
       router.push(`/auctions/${res.newAuction.id}`);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Reschedule failed");
+      setRescheduleError(err instanceof Error ? err.message : "Reschedule failed");
+    } finally {
+      setRescheduleSubmitting(false);
     }
   };
 
@@ -243,10 +296,10 @@ export default function LiveAuctionMonitorPage() {
       {/* Top Auction Summary */}
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="rounded-3xl border border-slate-200 bg-white p-6 lg:col-span-5">
-          <img
-            src={resolveMediaUrl(auction.vehicle.images?.[0]?.url)}
-            alt=""
+          <MediaImage
+            url={auction.vehicle.images?.[0]?.url}
             className="aspect-[16/10] w-full rounded-2xl object-cover"
+            showLabel
           />
           <div className="mt-4">
             <span className="text-xs font-semibold text-blue-600">
@@ -506,73 +559,93 @@ export default function LiveAuctionMonitorPage() {
             <p className="mt-2 text-xs text-slate-500">
               All bids from Round {auction.roundNumber} will be permanently preserved in history.
             </p>
-            <form onSubmit={handleRejectReschedule} className="mt-4 space-y-3.5">
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
-                  New Start Date &amp; Time *
-                </label>
-                <input
-                  type="datetime-local"
-                  required
-                  value={startsAt}
-                  onChange={(e) => setStartsAt(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
-                  New End Date &amp; Time *
-                </label>
-                <input
-                  type="datetime-local"
-                  required
-                  value={endsAt}
-                  onChange={(e) => setEndsAt(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                />
-              </div>
+            <form noValidate onSubmit={handleRejectReschedule} className="mt-4 space-y-3.5">
+              <Input
+                label="New Start Date & Time"
+                required
+                type="datetime-local"
+                value={startsAt}
+                error={rescheduleFieldErrors.startsAt}
+                onChange={(e) => {
+                  setStartsAt(e.target.value);
+                  setRescheduleFieldErrors((prev) => ({
+                    ...prev,
+                    startsAt: undefined,
+                    endsAt: undefined,
+                  }));
+                }}
+              />
+              <Input
+                label="New End Date & Time"
+                required
+                type="datetime-local"
+                value={endsAt}
+                error={rescheduleFieldErrors.endsAt}
+                onChange={(e) => {
+                  setEndsAt(e.target.value);
+                  setRescheduleFieldErrors((prev) => ({ ...prev, endsAt: undefined }));
+                }}
+              />
               <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    Starting Price *
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    value={startingPrice}
-                    onChange={(e) => setStartingPrice(Number(e.target.value))}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    Bid Increment *
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    value={bidIncrement}
-                    onChange={(e) => setBidIncrement(Number(e.target.value))}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
-                  Rejection Reason / Notes
-                </label>
-                <textarea
-                  rows={2}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                <Input
+                  label="Starting Price"
+                  required
+                  type="number"
+                  min={1}
+                  step={1}
+                  placeholder="e.g., 400000"
+                  value={startingPrice}
+                  error={rescheduleFieldErrors.startingPrice}
+                  onChange={(e) => {
+                    setStartingPrice(e.target.value);
+                    setRescheduleFieldErrors((prev) => ({
+                      ...prev,
+                      startingPrice: undefined,
+                    }));
+                  }}
+                />
+                <Input
+                  label="Bid Increment"
+                  required
+                  type="number"
+                  min={1}
+                  step={1}
+                  placeholder="e.g., 10000"
+                  value={bidIncrement}
+                  error={rescheduleFieldErrors.bidIncrement}
+                  onChange={(e) => {
+                    setBidIncrement(e.target.value);
+                    setRescheduleFieldErrors((prev) => ({
+                      ...prev,
+                      bidIncrement: undefined,
+                    }));
+                  }}
                 />
               </div>
+              <Textarea
+                label="Rejection Reason / Notes"
+                rows={2}
+                maxLength={600}
+                value={notes}
+                error={rescheduleFieldErrors.notes}
+                onChange={(e) => {
+                  setNotes(e.target.value);
+                  setRescheduleFieldErrors((prev) => ({ ...prev, notes: undefined }));
+                }}
+              />
+              {rescheduleError && (
+                <p className="rounded-xl bg-rose-50 p-3 text-xs font-medium text-rose-700">
+                  {rescheduleError}
+                </p>
+              )}
               <button
                 type="submit"
-                className="w-full rounded-xl bg-blue-600 py-3 text-sm font-semibold text-white hover:bg-blue-700"
+                disabled={rescheduleSubmitting}
+                className="w-full rounded-xl bg-blue-600 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
               >
-                Confirm Reject &amp; Create Round {auction.roundNumber + 1}
+                {rescheduleSubmitting
+                  ? "Rescheduling..."
+                  : `Confirm Reject & Create Round ${auction.roundNumber + 1}`}
               </button>
             </form>
           </div>

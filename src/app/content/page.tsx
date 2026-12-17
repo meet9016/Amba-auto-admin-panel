@@ -3,8 +3,12 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Image as ImageIcon, MessageSquare, Plus, Trash2, Upload } from "lucide-react";
 import { adminFetch, uploadAdminFile } from "@/lib/api";
-import { resolveMediaUrl } from "@/lib/format";
+import { FieldErrors, hasErrors, validateRequiredText } from "@/lib/validation";
+import { Input, MediaImage, Textarea } from "@/components/ui";
 import { Banner, Enquiry } from "@/types";
+
+type BannerField = "title" | "subtitle" | "imageUrl";
+type ContentField = "key" | "title" | "content";
 
 interface SiteContentRow {
   id: string;
@@ -35,6 +39,17 @@ export default function ContentBannersEnquiriesPage() {
     isActive: true,
   });
 
+  const [bannerErrors, setBannerErrors] = useState<FieldErrors<BannerField>>({});
+  const [bannerSubmitError, setBannerSubmitError] = useState<string | null>(null);
+  const [bannerSubmitting, setBannerSubmitting] = useState(false);
+
+  const [contentErrors, setContentErrors] = useState<FieldErrors<ContentField>>({});
+  const [contentStatus, setContentStatus] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
+  const [contentSubmitting, setContentSubmitting] = useState(false);
+
   const loadAll = useCallback(async () => {
     const [b, c, e] = await Promise.all([
       adminFetch<Banner[]>("/admin/banners"),
@@ -61,35 +76,93 @@ export default function ContentBannersEnquiriesPage() {
   const handleBannerUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const up = await uploadAdminFile(file, "banners");
-    setNewBanner((prev) => ({ ...prev, imageUrl: up.fileUrl }));
+    setBannerSubmitError(null);
+    try {
+      const up = await uploadAdminFile(file, "banners");
+      setNewBanner((prev) => ({ ...prev, imageUrl: up.fileUrl }));
+      setBannerErrors((prev) => ({ ...prev, imageUrl: undefined }));
+    } catch (err) {
+      setBannerSubmitError(
+        err instanceof Error ? err.message : "Failed to upload banner image"
+      );
+    }
   };
 
   const handleAddBanner = async (e: React.FormEvent) => {
     e.preventDefault();
-    await adminFetch("/admin/banners", {
-      method: "POST",
-      body: JSON.stringify({ ...newBanner, sortOrder: banners.length, isActive: true }),
-    });
-    setNewBanner({
-      title: "",
-      subtitle: "",
-      badgeText: "Featured Offer",
-      imageUrl: "",
-      ctaLabel: "Explore Now",
-      ctaLink: "/cars",
-    });
-    loadAll();
+    setBannerSubmitError(null);
+    const nextErrors: FieldErrors<BannerField> = {
+      title: validateRequiredText(newBanner.title, "Banner title", 2, 140),
+      subtitle: validateRequiredText(newBanner.subtitle, "Subtitle", 2, 300),
+      imageUrl: validateRequiredText(newBanner.imageUrl, "Banner image URL", 1),
+    };
+    setBannerErrors(nextErrors);
+    if (hasErrors(nextErrors)) return;
+
+    setBannerSubmitting(true);
+    try {
+      await adminFetch("/admin/banners", {
+        method: "POST",
+        body: JSON.stringify({
+          ...newBanner,
+          title: newBanner.title.trim(),
+          subtitle: newBanner.subtitle.trim(),
+          imageUrl: newBanner.imageUrl.trim(),
+          sortOrder: banners.length,
+          isActive: true,
+        }),
+      });
+      setNewBanner({
+        title: "",
+        subtitle: "",
+        badgeText: "Featured Offer",
+        imageUrl: "",
+        ctaLabel: "Explore Now",
+        ctaLink: "/cars",
+      });
+      setBannerErrors({});
+      loadAll();
+    } catch (err) {
+      setBannerSubmitError(
+        err instanceof Error ? err.message : "Failed to add banner"
+      );
+    } finally {
+      setBannerSubmitting(false);
+    }
   };
 
   const handleSaveContent = async (e: React.FormEvent) => {
     e.preventDefault();
-    await adminFetch("/admin/content", {
-      method: "PUT",
-      body: JSON.stringify(contentForm),
-    });
-    loadAll();
-    alert("Website content updated!");
+    setContentStatus(null);
+    const nextErrors: FieldErrors<ContentField> = {
+      key: validateRequiredText(contentForm.key, "Content key", 2, 80),
+      title: validateRequiredText(contentForm.title, "Section title", 2, 150),
+      content: validateRequiredText(contentForm.content, "Content", 1),
+    };
+    setContentErrors(nextErrors);
+    if (hasErrors(nextErrors)) return;
+
+    setContentSubmitting(true);
+    try {
+      await adminFetch("/admin/content", {
+        method: "PUT",
+        body: JSON.stringify({
+          ...contentForm,
+          key: contentForm.key.trim(),
+          title: contentForm.title.trim(),
+          content: contentForm.content.trim(),
+        }),
+      });
+      await loadAll();
+      setContentStatus({ type: "success", text: "Website content updated!" });
+    } catch (err) {
+      setContentStatus({
+        type: "error",
+        text: err instanceof Error ? err.message : "Failed to save content block",
+      });
+    } finally {
+      setContentSubmitting(false);
+    }
   };
 
   const handleReplyEnquiry = async (enq: Enquiry) => {
@@ -117,9 +190,8 @@ export default function ContentBannersEnquiriesPage() {
               className="flex items-center justify-between gap-4 rounded-2xl border border-slate-200 p-4"
             >
               <div className="flex items-center gap-3">
-                <img
-                  src={resolveMediaUrl(b.imageUrl)}
-                  alt=""
+                <MediaImage
+                  url={b.imageUrl}
                   className="h-16 w-24 rounded-xl object-cover"
                 />
                 <div>
@@ -158,38 +230,65 @@ export default function ContentBannersEnquiriesPage() {
           ))}
         </div>
 
-        <form onSubmit={handleAddBanner} className="mt-6 grid gap-3 border-t border-slate-100 pt-5 sm:grid-cols-3">
-          <input
+        <form
+          noValidate
+          onSubmit={handleAddBanner}
+          className="mt-6 grid items-start gap-3 border-t border-slate-100 pt-5 sm:grid-cols-3"
+        >
+          <Input
+            label="Banner Title"
             required
-            placeholder="Banner Title *"
+            placeholder="e.g., Monsoon Car Fest"
             value={newBanner.title}
-            onChange={(e) => setNewBanner({ ...newBanner, title: e.target.value })}
-            className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+            error={bannerErrors.title}
+            onChange={(e) => {
+              setNewBanner({ ...newBanner, title: e.target.value });
+              setBannerErrors((prev) => ({ ...prev, title: undefined }));
+            }}
           />
-          <input
+          <Input
+            label="Subtitle"
             required
-            placeholder="Subtitle *"
+            containerClassName="sm:col-span-2"
+            placeholder="Short promotional subtitle"
             value={newBanner.subtitle}
-            onChange={(e) => setNewBanner({ ...newBanner, subtitle: e.target.value })}
-            className="rounded-xl border border-slate-200 px-3 py-2 text-sm sm:col-span-2"
+            error={bannerErrors.subtitle}
+            onChange={(e) => {
+              setNewBanner({ ...newBanner, subtitle: e.target.value });
+              setBannerErrors((prev) => ({ ...prev, subtitle: undefined }));
+            }}
           />
-          <input
+          <Input
+            label="Banner Image URL"
             required
-            placeholder="Image URL or upload *"
+            placeholder="Image URL or upload file"
             value={newBanner.imageUrl}
-            onChange={(e) => setNewBanner({ ...newBanner, imageUrl: e.target.value })}
-            className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+            error={bannerErrors.imageUrl}
+            onChange={(e) => {
+              setNewBanner({ ...newBanner, imageUrl: e.target.value });
+              setBannerErrors((prev) => ({ ...prev, imageUrl: undefined }));
+            }}
           />
-          <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">
-            <Upload className="h-4 w-4" /> Upload Banner Image
-            <input type="file" accept="image/*" className="hidden" onChange={handleBannerUpload} />
-          </label>
-          <button
-            type="submit"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white"
-          >
-            <Plus className="h-4 w-4" /> Add Banner
-          </button>
+          <div className="sm:pt-5">
+            <label className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+              <Upload className="h-4 w-4" /> Upload Banner Image
+              <input type="file" accept="image/*" className="hidden" onChange={handleBannerUpload} />
+            </label>
+          </div>
+          <div className="sm:pt-5">
+            <button
+              type="submit"
+              disabled={bannerSubmitting}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+            >
+              <Plus className="h-4 w-4" /> {bannerSubmitting ? "Adding..." : "Add Banner"}
+            </button>
+          </div>
+          {bannerSubmitError && (
+            <p className="rounded-xl bg-rose-50 p-3 text-xs font-medium text-rose-700 sm:col-span-3">
+              {bannerSubmitError}
+            </p>
+          )}
         </form>
       </section>
 
@@ -218,35 +317,60 @@ export default function ContentBannersEnquiriesPage() {
             </button>
           ))}
         </div>
-        <form onSubmit={handleSaveContent} className="mt-4 space-y-3">
+        <form noValidate onSubmit={handleSaveContent} className="mt-4 space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
-            <input
+            <Input
+              label="Content Key"
               required
               value={contentForm.key}
-              onChange={(e) => setContentForm({ ...contentForm, key: e.target.value })}
-              placeholder="Content Key"
-              className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              error={contentErrors.key}
+              onChange={(e) => {
+                setContentForm({ ...contentForm, key: e.target.value });
+                setContentErrors((prev) => ({ ...prev, key: undefined }));
+              }}
+              placeholder="e.g., hero_trust_strip"
             />
-            <input
+            <Input
+              label="Section Title"
               required
               value={contentForm.title}
-              onChange={(e) => setContentForm({ ...contentForm, title: e.target.value })}
-              placeholder="Section Title"
-              className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              error={contentErrors.title}
+              onChange={(e) => {
+                setContentForm({ ...contentForm, title: e.target.value });
+                setContentErrors((prev) => ({ ...prev, title: undefined }));
+              }}
+              placeholder="Section heading"
             />
           </div>
-          <textarea
+          <Textarea
+            label="Content"
             required
             rows={3}
             value={contentForm.content}
-            onChange={(e) => setContentForm({ ...contentForm, content: e.target.value })}
-            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+            error={contentErrors.content}
+            onChange={(e) => {
+              setContentForm({ ...contentForm, content: e.target.value });
+              setContentErrors((prev) => ({ ...prev, content: undefined }));
+            }}
+            placeholder="Enter website section content..."
           />
+          {contentStatus && (
+            <p
+              className={`rounded-xl p-3 text-xs font-medium ${
+                contentStatus.type === "success"
+                  ? "bg-emerald-50 text-emerald-700"
+                  : "bg-rose-50 text-rose-700"
+              }`}
+            >
+              {contentStatus.text}
+            </p>
+          )}
           <button
             type="submit"
-            className="rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-semibold text-white"
+            disabled={contentSubmitting}
+            className="rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
           >
-            Save Content Block
+            {contentSubmitting ? "Saving..." : "Save Content Block"}
           </button>
         </form>
       </section>

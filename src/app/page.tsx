@@ -14,7 +14,8 @@ import {
   Users,
 } from "lucide-react";
 import { adminFetch } from "@/lib/api";
-import { formatPrice, resolveMediaUrl } from "@/lib/format";
+import { formatPrice } from "@/lib/format";
+import { MediaImage } from "@/components/ui";
 import { Auction, Booking } from "@/types";
 
 interface DashboardData {
@@ -214,9 +215,8 @@ export default function AdminDashboardPage() {
                   className="flex items-center justify-between rounded-xl border border-slate-100 p-3 transition hover:bg-slate-50"
                 >
                   <div className="flex items-center gap-3">
-                    <img
-                      src={resolveMediaUrl(a.vehicle.images?.[0]?.url)}
-                      alt=""
+                    <MediaImage
+                      url={a.vehicle.images?.[0]?.url}
                       className="h-12 w-16 rounded-lg object-cover"
                     />
                     <div>

@@ -4,8 +4,31 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Gavel, Play, Plus, Radio, X } from "lucide-react";
 import { adminFetch } from "@/lib/api";
-import { formatPrice, resolveMediaUrl } from "@/lib/format";
+import { formatPrice } from "@/lib/format";
+import {
+  FieldErrors,
+  hasErrors,
+  validatePositiveNumber,
+} from "@/lib/validation";
+import { Input, MediaImage, Select } from "@/components/ui";
 import { Auction, Vehicle } from "@/types";
+
+type AuctionField =
+  | "vehicleId"
+  | "startsAt"
+  | "endsAt"
+  | "startingPrice"
+  | "bidIncrement";
+
+const auctionFilterOptions = [
+  { value: "", label: "All Auctions" },
+  { value: "LIVE", label: "Live Now" },
+  { value: "SCHEDULED", label: "Scheduled" },
+  { value: "ENDED_PENDING_APPROVAL", label: "Pending Approval" },
+  { value: "APPROVED", label: "Approved" },
+  { value: "REJECTED", label: "Rejected" },
+  { value: "CANCELLED", label: "Cancelled" },
+];
 
 export default function AdminAuctionsPage() {
   const [auctions, setAuctions] = useState<Auction[]>([]);
@@ -17,8 +40,10 @@ export default function AdminAuctionsPage() {
   const [vehicleId, setVehicleId] = useState("");
   const [startsAt, setStartsAt] = useState("");
   const [endsAt, setEndsAt] = useState("");
-  const [startingPrice, setStartingPrice] = useState(200000);
-  const [bidIncrement, setBidIncrement] = useState(10000);
+  const [startingPrice, setStartingPrice] = useState("");
+  const [bidIncrement, setBidIncrement] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors<AuctionField>>({});
   const [error, setError] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
@@ -42,22 +67,48 @@ export default function AdminAuctionsPage() {
   }, [loadData]);
 
   const openScheduleModal = () => {
-    const now = new Date();
-    const start = new Date(now.getTime() + 5 * 60000);
-    const end = new Date(now.getTime() + 65 * 60000);
-    setStartsAt(start.toISOString().slice(0, 16));
-    setEndsAt(end.toISOString().slice(0, 16));
-    if (availableVehicles[0]) {
-      setVehicleId(availableVehicles[0].id);
-      setStartingPrice(Math.round(availableVehicles[0].price * 0.8));
-    }
+    setVehicleId("");
+    setStartsAt("");
+    setEndsAt("");
+    setStartingPrice("");
+    setBidIncrement("");
+    setFieldErrors({});
     setError(null);
     setModalOpen(true);
+  };
+
+  const validateAuctionForm = (): FieldErrors<AuctionField> => {
+    const next: FieldErrors<AuctionField> = {
+      vehicleId: !vehicleId ? "Please select an available vehicle" : undefined,
+      startsAt: !startsAt ? "Start date & time is required" : undefined,
+      endsAt: !endsAt ? "End date & time is required" : undefined,
+      startingPrice: validatePositiveNumber(startingPrice, "Starting price", {
+        integer: false,
+      }),
+      bidIncrement: validatePositiveNumber(bidIncrement, "Bid increment", {
+        integer: false,
+      }),
+    };
+    if (startsAt && endsAt) {
+      const startMs = new Date(startsAt).getTime();
+      const endMs = new Date(endsAt).getTime();
+      if (Number.isNaN(startMs)) next.startsAt = "Invalid start date & time";
+      if (Number.isNaN(endMs)) next.endsAt = "Invalid end date & time";
+      if (!Number.isNaN(startMs) && !Number.isNaN(endMs) && endMs <= startMs) {
+        next.endsAt = "End date & time must be after start date & time";
+      }
+    }
+    return next;
   };
 
   const handleCreateAuction = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    const nextErrors = validateAuctionForm();
+    setFieldErrors(nextErrors);
+    if (hasErrors(nextErrors)) return;
+
+    setSubmitting(true);
     try {
       await adminFetch("/admin/auctions", {
         method: "POST",
@@ -73,6 +124,8 @@ export default function AdminAuctionsPage() {
       loadData();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to schedule auction");
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -88,19 +141,13 @@ export default function AdminAuctionsPage() {
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <select
+          <Select
+            aria-label="Filter auctions by status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-          >
-            <option value="">All Auctions</option>
-            <option value="LIVE">Live Now</option>
-            <option value="SCHEDULED">Scheduled</option>
-            <option value="ENDED_PENDING_APPROVAL">Pending Approval</option>
-            <option value="APPROVED">Approved</option>
-            <option value="REJECTED">Rejected</option>
-            <option value="CANCELLED">Cancelled</option>
-          </select>
+            options={auctionFilterOptions}
+            containerClassName="min-w-[180px]"
+          />
           <button
             onClick={openScheduleModal}
             className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
@@ -142,9 +189,8 @@ export default function AdminAuctionsPage() {
                 </div>
 
                 <div className="mt-3 flex items-center gap-3">
-                  <img
-                    src={resolveMediaUrl(a.vehicle.images?.[0]?.url)}
-                    alt=""
+                  <MediaImage
+                    url={a.vehicle.images?.[0]?.url}
                     className="h-16 w-24 rounded-xl object-cover"
                   />
                   <div>
@@ -213,80 +259,85 @@ export default function AdminAuctionsPage() {
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <form onSubmit={handleCreateAuction} className="mt-4 space-y-4">
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
-                  Select Available Vehicle *
-                </label>
-                <select
+            <form noValidate onSubmit={handleCreateAuction} className="mt-4 space-y-4">
+              <Select
+                label="Select Available Vehicle"
+                required
+                placeholder="-- Choose Vehicle --"
+                value={vehicleId}
+                error={fieldErrors.vehicleId}
+                onChange={(e) => {
+                  setVehicleId(e.target.value);
+                  const found = availableVehicles.find((v) => v.id === e.target.value);
+                  if (found) setStartingPrice(String(Math.round(found.price * 0.8)));
+                  setFieldErrors((prev) => ({
+                    ...prev,
+                    vehicleId: undefined,
+                    ...(found ? { startingPrice: undefined } : {}),
+                  }));
+                }}
+                options={availableVehicles.map((v) => ({
+                  value: v.id,
+                  label: `${v.title} (${formatPrice(v.price)})`,
+                }))}
+              />
+              <div className="grid grid-cols-2 gap-3">
+                <Input
+                  label="Start Date & Time"
                   required
-                  value={vehicleId}
+                  type="datetime-local"
+                  value={startsAt}
+                  error={fieldErrors.startsAt}
                   onChange={(e) => {
-                    setVehicleId(e.target.value);
-                    const found = availableVehicles.find((v) => v.id === e.target.value);
-                    if (found) setStartingPrice(Math.round(found.price * 0.8));
+                    setStartsAt(e.target.value);
+                    setFieldErrors((prev) => ({
+                      ...prev,
+                      startsAt: undefined,
+                      endsAt: undefined,
+                    }));
                   }}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
-                >
-                  <option value="">-- Choose Vehicle --</option>
-                  {availableVehicles.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.title} ({formatPrice(v.price)})
-                    </option>
-                  ))}
-                </select>
+                />
+                <Input
+                  label="End Date & Time"
+                  required
+                  type="datetime-local"
+                  value={endsAt}
+                  error={fieldErrors.endsAt}
+                  onChange={(e) => {
+                    setEndsAt(e.target.value);
+                    setFieldErrors((prev) => ({ ...prev, endsAt: undefined }));
+                  }}
+                />
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    Start Date &amp; Time *
-                  </label>
-                  <input
-                    type="datetime-local"
-                    required
-                    value={startsAt}
-                    onChange={(e) => setStartsAt(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    End Date &amp; Time *
-                  </label>
-                  <input
-                    type="datetime-local"
-                    required
-                    value={endsAt}
-                    onChange={(e) => setEndsAt(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    Starting Price (INR) *
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    value={startingPrice}
-                    onChange={(e) => setStartingPrice(Number(e.target.value))}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    Bid Increment (INR) *
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    value={bidIncrement}
-                    onChange={(e) => setBidIncrement(Number(e.target.value))}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                  />
-                </div>
+                <Input
+                  label="Starting Price (INR)"
+                  required
+                  type="number"
+                  min={1}
+                  step={1}
+                  placeholder="e.g., 400000"
+                  value={startingPrice}
+                  error={fieldErrors.startingPrice}
+                  onChange={(e) => {
+                    setStartingPrice(e.target.value);
+                    setFieldErrors((prev) => ({ ...prev, startingPrice: undefined }));
+                  }}
+                />
+                <Input
+                  label="Bid Increment (INR)"
+                  required
+                  type="number"
+                  min={1}
+                  step={1}
+                  placeholder="e.g., 10000"
+                  value={bidIncrement}
+                  error={fieldErrors.bidIncrement}
+                  onChange={(e) => {
+                    setBidIncrement(e.target.value);
+                    setFieldErrors((prev) => ({ ...prev, bidIncrement: undefined }));
+                  }}
+                />
               </div>
 
               {error && (
@@ -297,10 +348,10 @@ export default function AdminAuctionsPage() {
 
               <button
                 type="submit"
-                disabled={!vehicleId}
-                className="w-full rounded-xl bg-blue-600 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-40"
+                disabled={submitting}
+                className="w-full rounded-xl bg-blue-600 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
               >
-                Create &amp; Schedule Auction
+                {submitting ? "Scheduling..." : "Create & Schedule Auction"}
               </button>
             </form>
           </div>

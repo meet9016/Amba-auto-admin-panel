@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Gavel, Play, Plus, Radio, X } from "lucide-react";
+import { Gavel, Play, Plus, Radio, Trophy, X } from "lucide-react";
 import { adminFetch } from "@/lib/api";
 import { formatPrice } from "@/lib/format";
 import {
@@ -10,7 +10,7 @@ import {
   hasErrors,
   validatePositiveNumber,
 } from "@/lib/validation";
-import { Input, MediaImage, Select } from "@/components/ui";
+import { DatePicker, Input, MediaImage, Select } from "@/components/ui";
 import { Auction, Vehicle } from "@/types";
 
 type AuctionField =
@@ -129,6 +129,19 @@ export default function AdminAuctionsPage() {
     }
   };
 
+  const displayedAuctions = useMemo(() => {
+    if (statusFilter) return auctions;
+    const latestByVehicle = new Map<string, Auction>();
+    for (const a of auctions) {
+      const key = a.vehicleId || a.vehicle?.id || a.id;
+      const existing = latestByVehicle.get(key);
+      if (!existing || a.roundNumber > existing.roundNumber) {
+        latestByVehicle.set(key, a);
+      }
+    }
+    return Array.from(latestByVehicle.values());
+  }, [auctions, statusFilter]);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -160,9 +173,13 @@ export default function AdminAuctionsPage() {
 
       {loading ? (
         <div className="h-48 animate-pulse rounded-2xl bg-white" />
+      ) : displayedAuctions.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
+          No auctions found.
+        </div>
       ) : (
         <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {auctions.map((a) => (
+          {displayedAuctions.map((a) => (
             <div
               key={a.id}
               className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
@@ -205,7 +222,13 @@ export default function AdminAuctionsPage() {
 
                 <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3 text-xs">
                   <div>
-                    <p className="text-slate-500">Current Highest</p>
+                    <p className="text-slate-500">
+                      {a.status === "APPROVED"
+                        ? "Winning Bid"
+                        : a.status === "ENDED_PENDING_APPROVAL"
+                        ? "Final Highest Bid"
+                        : "Current Highest"}
+                    </p>
                     <p className="font-bold text-slate-900">
                       {a.currentHighestBid ? formatPrice(a.currentHighestBid) : "No bids"}
                     </p>
@@ -215,6 +238,49 @@ export default function AdminAuctionsPage() {
                     <p className="font-bold text-slate-900">{a._count?.bids ?? 0}</p>
                   </div>
                 </div>
+
+                {a.highestBidder && (
+                  <div
+                    className={`mt-2.5 flex items-center gap-2 rounded-xl border px-3 py-2 text-xs ${
+                      a.status === "APPROVED"
+                        ? "border-emerald-200 bg-emerald-50/80 text-emerald-800"
+                        : a.status === "ENDED_PENDING_APPROVAL"
+                        ? "border-amber-200 bg-amber-50/80 text-amber-800"
+                        : "border-slate-200 bg-slate-50 text-slate-700"
+                    }`}
+                  >
+                    <Trophy
+                      className={`h-3.5 w-3.5 shrink-0 ${
+                        a.status === "APPROVED"
+                          ? "text-emerald-600"
+                          : a.status === "ENDED_PENDING_APPROVAL"
+                          ? "text-amber-600"
+                          : "text-blue-600"
+                      }`}
+                    />
+                    <div className="min-w-0 flex-1 truncate">
+                      <span className="font-semibold">
+                        {a.status === "APPROVED"
+                          ? "Winner: "
+                          : a.status === "ENDED_PENDING_APPROVAL"
+                          ? "Highest Bidder: "
+                          : a.status === "LIVE"
+                          ? "Leading: "
+                          : "Top Bidder: "}
+                      </span>
+                      <span className="font-bold">
+                        {a.highestBidder.dealerProfile?.dealershipName ||
+                          a.highestBidder.name}
+                      </span>
+                      {a.highestBidder.dealerProfile?.city && (
+                        <span className="opacity-80">
+                          {" "}
+                          ({a.highestBidder.dealerProfile.city})
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="mt-4 flex items-center gap-2 border-t border-slate-100 pt-4">
@@ -281,15 +347,15 @@ export default function AdminAuctionsPage() {
                   label: `${v.title} (${formatPrice(v.price)})`,
                 }))}
               />
-              <div className="grid grid-cols-2 gap-3">
-                <Input
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <DatePicker
                   label="Start Date & Time"
                   required
-                  type="datetime-local"
+                  mode="datetime"
                   value={startsAt}
                   error={fieldErrors.startsAt}
-                  onChange={(e) => {
-                    setStartsAt(e.target.value);
+                  onChange={(val) => {
+                    setStartsAt(val);
                     setFieldErrors((prev) => ({
                       ...prev,
                       startsAt: undefined,
@@ -297,14 +363,14 @@ export default function AdminAuctionsPage() {
                     }));
                   }}
                 />
-                <Input
+                <DatePicker
                   label="End Date & Time"
                   required
-                  type="datetime-local"
+                  mode="datetime"
                   value={endsAt}
                   error={fieldErrors.endsAt}
-                  onChange={(e) => {
-                    setEndsAt(e.target.value);
+                  onChange={(val) => {
+                    setEndsAt(val);
                     setFieldErrors((prev) => ({ ...prev, endsAt: undefined }));
                   }}
                 />

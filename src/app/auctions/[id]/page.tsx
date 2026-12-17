@@ -26,7 +26,7 @@ import {
   hasErrors,
   validatePositiveNumber,
 } from "@/lib/validation";
-import { Input, MediaImage, Textarea } from "@/components/ui";
+import { DatePicker, Input, MediaImage, Textarea } from "@/components/ui";
 import { Auction, Bid } from "@/types";
 
 type RescheduleField =
@@ -50,6 +50,12 @@ export default function LiveAuctionMonitorPage() {
   const [socketConnected, setSocketConnected] = useState(false);
   const [countdown, setCountdown] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
+
+  // Approve Highest Bid Modal
+  const [approveOpen, setApproveOpen] = useState(false);
+  const [approveNotes, setApproveNotes] = useState("Approved winning dealer bid");
+  const [approveSubmitting, setApproveSubmitting] = useState(false);
+  const [approveError, setApproveError] = useState<string | null>(null);
 
   // Reject & Reschedule Modal
   const [rescheduleOpen, setRescheduleOpen] = useState(false);
@@ -176,18 +182,37 @@ export default function LiveAuctionMonitorPage() {
     setRescheduleOpen(true);
   };
 
-  const handleApprove = async () => {
+  const openApproveModal = () => {
     if (!auction) return;
     setActionError(null);
-    const adminNotes = prompt("Approval note (optional):", "Approved winning dealer bid") ?? undefined;
+    setApproveError(null);
+    setApproveNotes("Approved winning dealer bid");
+    setApproveOpen(true);
+  };
+
+  const closeApproveModal = () => {
+    if (approveSubmitting) return;
+    setApproveOpen(false);
+    setApproveError(null);
+  };
+
+  const handleConfirmApprove = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!auction) return;
+    setApproveError(null);
+    setActionError(null);
+    setApproveSubmitting(true);
     try {
       await adminFetch(`/admin/auctions/${auction.id}/approve`, {
         method: "POST",
-        body: JSON.stringify({ notes: adminNotes }),
+        body: JSON.stringify({ notes: approveNotes.trim() || undefined }),
       });
-      loadAuction();
+      setApproveOpen(false);
+      await loadAuction();
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Approval failed");
+      setApproveError(err instanceof Error ? err.message : "Approval failed");
+    } finally {
+      setApproveSubmitting(false);
     }
   };
 
@@ -357,23 +382,52 @@ export default function LiveAuctionMonitorPage() {
 
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               <div className="rounded-2xl bg-white/5 p-4">
-                <p className="text-xs text-slate-400">Current Highest Bid</p>
+                <p className="text-xs text-slate-400">
+                  {auction.status === "APPROVED"
+                    ? "Winning Bid"
+                    : auction.status === "ENDED_PENDING_APPROVAL"
+                    ? "Final Highest Bid"
+                    : "Current Highest Bid"}
+                </p>
                 <p className="mt-1 text-3xl font-bold text-emerald-400">
                   {auction.currentHighestBid
                     ? formatPrice(auction.currentHighestBid)
                     : "No Bids Yet"}
                 </p>
               </div>
-              <div className="rounded-2xl bg-white/5 p-4">
-                <p className="text-xs text-slate-400">Leading Dealer</p>
+              <div
+                className={`rounded-2xl p-4 ${
+                  auction.status === "APPROVED" && auction.highestBidder
+                    ? "border border-emerald-500/40 bg-emerald-500/10"
+                    : "bg-white/5"
+                }`}
+              >
+                <p className="flex items-center gap-1.5 text-xs text-slate-400">
+                  {auction.status === "APPROVED" && auction.highestBidder && (
+                    <Trophy className="h-3.5 w-3.5 text-emerald-400" />
+                  )}
+                  {auction.status === "APPROVED"
+                    ? "Auction Winner"
+                    : auction.status === "ENDED_PENDING_APPROVAL"
+                    ? "Highest Bidder (Pending Approval)"
+                    : "Leading Dealer"}
+                </p>
                 <p className="mt-1 text-base font-bold text-white">
                   {auction.highestBidder?.dealerProfile?.dealershipName ||
                     auction.highestBidder?.name ||
                     "—"}
                 </p>
-                <p className="text-xs text-slate-400">
-                  {auction.highestBidder?.dealerProfile?.city || ""}
-                </p>
+                {(auction.highestBidder?.dealerProfile?.city ||
+                  auction.highestBidder?.phone) && (
+                  <p className="mt-0.5 text-xs text-slate-300">
+                    {[
+                      auction.highestBidder.dealerProfile?.city,
+                      auction.highestBidder.phone,
+                    ]
+                      .filter(Boolean)
+                      .join(" • ")}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -410,7 +464,7 @@ export default function LiveAuctionMonitorPage() {
               {(auction.status === "ENDED_PENDING_APPROVAL" ||
                 (auction.status === "LIVE" && auction.currentHighestBid)) && (
                 <button
-                  onClick={handleApprove}
+                  onClick={openApproveModal}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-blue-500"
                 >
                   <CheckCircle2 className="h-4 w-4" /> Approve Highest Bid
@@ -493,53 +547,280 @@ export default function LiveAuctionMonitorPage() {
       </div>
 
       {/* Preserved Multi-Round Bidding History */}
-      <div className="rounded-3xl border border-slate-200 bg-white p-6">
-        <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-          <History className="h-5 w-5 text-slate-600" />
-          Complete Vehicle Auction &amp; Bidding History (All Rounds Preserved)
-        </h2>
-        <div className="mt-4 space-y-4">
-          {roundsHistory.map((round) => (
-            <div
-              key={round.id}
-              className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <span className="text-xs font-bold text-slate-900">
-                    Round #{round.roundNumber} ({round.auctionCode})
-                  </span>
-                  <span className="ml-2 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 border border-slate-200">
-                    {round.status}
-                  </span>
+      <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+            <History className="h-5 w-5 text-slate-600" />
+            Complete Vehicle Auction &amp; Bidding History
+          </h2>
+          <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+            {roundsHistory.length}{" "}
+            {roundsHistory.length === 1 ? "Round" : "Rounds"}
+          </span>
+        </div>
+
+        <div className="mt-5 space-y-4">
+          {[...roundsHistory]
+            .sort((a, b) => a.roundNumber - b.roundNumber)
+            .map((round) => {
+              const sortedBids = [...(round.bids ?? [])].sort(
+                (a, b) => b.amount - a.amount
+              );
+              const isApproved = round.status === "APPROVED";
+              const isRejected = round.status === "REJECTED";
+
+              return (
+                <div
+                  key={round.id}
+                  className={`overflow-hidden rounded-2xl border ${
+                    isApproved
+                      ? "border-emerald-200 bg-emerald-50/30"
+                      : "border-slate-200 bg-slate-50/60"
+                  }`}
+                >
+                  {/* Round Header */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 bg-white px-4 py-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-bold text-white">
+                        Round {round.roundNumber}
+                      </span>
+                      <span className="text-xs font-semibold text-slate-500">
+                        {round.auctionCode}
+                      </span>
+                      <span
+                        className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                          isApproved
+                            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                            : isRejected
+                            ? "border-rose-200 bg-rose-50 text-rose-700"
+                            : round.status === "LIVE"
+                            ? "border-blue-200 bg-blue-50 text-blue-700"
+                            : "border-slate-200 bg-slate-100 text-slate-700"
+                        }`}
+                      >
+                        {round.status}
+                      </span>
+                      {round.id === auction.id && (
+                        <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
+                          Current
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+                      <span>
+                        {isApproved ? "Winning Bid: " : "Highest: "}
+                        <strong className="text-slate-900">
+                          {round.currentHighestBid
+                            ? formatPrice(round.currentHighestBid)
+                            : "None"}
+                        </strong>
+                      </span>
+                      {round.highestBidder && (
+                        <span className="inline-flex items-center gap-1 font-semibold text-slate-800">
+                          {isApproved && (
+                            <Trophy className="h-3.5 w-3.5 text-emerald-600" />
+                          )}
+                          {isApproved ? "Winner: " : "Leader: "}
+                          {round.highestBidder.dealerProfile?.dealershipName ||
+                            round.highestBidder.name}
+                        </span>
+                      )}
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                        {sortedBids.length}{" "}
+                        {sortedBids.length === 1 ? "bid" : "bids"}
+                      </span>
+                    </div>
+                  </div>
+
+                  {round.adminDecisionNotes && (
+                    <div className="border-b border-slate-200/70 bg-amber-50/50 px-4 py-2 text-xs text-slate-700">
+                      <span className="font-semibold">Admin Note:</span>{" "}
+                      {round.adminDecisionNotes}
+                    </div>
+                  )}
+
+                  {/* Round Bids Table */}
+                  {sortedBids.length === 0 ? (
+                    <p className="px-4 py-4 text-xs text-slate-500">
+                      No bids placed in Round {round.roundNumber}.
+                    </p>
+                  ) : (
+                    <div className="overflow-x-auto bg-white/70">
+                      <table className="w-full text-left text-xs">
+                        <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-semibold uppercase text-slate-500">
+                          <tr>
+                            <th className="px-4 py-2">#</th>
+                            <th className="px-4 py-2">Dealer Name</th>
+                            <th className="px-4 py-2">City</th>
+                            <th className="px-4 py-2">Bid Amount</th>
+                            <th className="px-4 py-2 text-right">Time</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {sortedBids.map((b, idx) => {
+                            const isTop = b.isWinning || idx === 0;
+                            return (
+                              <tr
+                                key={b.id}
+                                className={
+                                  b.isWinning ? "bg-emerald-50/60" : undefined
+                                }
+                              >
+                                <td className="px-4 py-2.5 font-semibold text-slate-500">
+                                  {idx + 1}
+                                </td>
+                                <td className="px-4 py-2.5">
+                                  <div className="flex items-center gap-2">
+                                    <span className="font-semibold text-slate-900">
+                                      {b.dealer.dealerProfile?.dealershipName ||
+                                        b.dealer.name}
+                                    </span>
+                                    {b.dealer.dealerProfile?.dealershipName && (
+                                      <span className="text-[11px] text-slate-500">
+                                        ({b.dealer.name})
+                                      </span>
+                                    )}
+                                    {b.isWinning ? (
+                                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                                        <Trophy className="h-3 w-3" /> Winner
+                                      </span>
+                                    ) : isTop ? (
+                                      <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700">
+                                        Highest
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                </td>
+                                <td className="px-4 py-2.5 text-slate-600">
+                                  {b.dealer.dealerProfile?.city || "—"}
+                                </td>
+                                <td className="px-4 py-2.5 font-bold text-slate-900">
+                                  {formatPrice(b.amount)}
+                                </td>
+                                <td className="px-4 py-2.5 text-right text-slate-500">
+                                  {new Date(b.createdAt).toLocaleString()}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </div>
-                <span className="text-xs text-slate-500">
-                  Highest: {round.currentHighestBid ? formatPrice(round.currentHighestBid) : "None"} •{" "}
-                  {round.bids?.length ?? 0} bids
-                </span>
-              </div>
-              {round.adminDecisionNotes && (
-                <p className="mt-1 text-xs text-slate-600">
-                  Admin Note: {round.adminDecisionNotes}
-                </p>
-              )}
-              {round.bids && round.bids.length > 0 && (
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {round.bids.map((b) => (
-                    <span
-                      key={b.id}
-                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] text-slate-700"
-                    >
-                      {b.dealer.dealerProfile?.dealershipName || b.dealer.name}:{" "}
-                      <strong>{formatPrice(b.amount)}</strong>
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
+              );
+            })}
         </div>
       </div>
+
+      {/* Approve Highest Bid Modal */}
+      {approveOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="approve-bid-title"
+        >
+          <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
+              <div className="flex items-start gap-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+                  <Trophy className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3
+                    id="approve-bid-title"
+                    className="text-lg font-bold text-slate-900"
+                  >
+                    Approve Winning Bid
+                  </h3>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Finalize Round {auction.roundNumber} and award this vehicle
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={closeApproveModal}
+                disabled={approveSubmitting}
+                className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50"
+                aria-label="Close modal"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmApprove} className="mt-4 space-y-4">
+              <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-blue-600">
+                    {auction.auctionCode} • Round {auction.roundNumber}
+                  </span>
+                  <span className="text-sm font-bold text-emerald-700">
+                    {formatPrice(auction.currentHighestBid ?? auction.startingPrice)}
+                  </span>
+                </div>
+                <p className="mt-1 text-sm font-semibold text-slate-900">
+                  {auction.vehicle?.title}
+                </p>
+                {auction.highestBidder && (
+                  <p className="mt-1 text-slate-600">
+                    Winning Dealer:{" "}
+                    <strong className="text-slate-800">
+                      {auction.highestBidder.dealerProfile?.dealershipName ||
+                        auction.highestBidder.name}
+                    </strong>
+                    {auction.highestBidder.dealerProfile?.city
+                      ? ` • ${auction.highestBidder.dealerProfile.city}`
+                      : ""}
+                  </p>
+                )}
+              </div>
+
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 px-3.5 py-2.5 text-xs font-medium text-emerald-800">
+                Approving this bid marks the vehicle as SOLD and creates a pending handover record for the winning dealer.
+              </div>
+
+              <Textarea
+                label="Approval Note (Optional)"
+                rows={3}
+                maxLength={600}
+                value={approveNotes}
+                onChange={(e) => setApproveNotes(e.target.value)}
+                placeholder="Approved winning dealer bid"
+              />
+
+              {approveError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-700"
+                >
+                  {approveError}
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={closeApproveModal}
+                  disabled={approveSubmitting}
+                  className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={approveSubmitting}
+                  className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50"
+                >
+                  {approveSubmitting ? "Approving..." : "Approve Highest Bid"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Reject & Reschedule Modal */}
       {rescheduleOpen && (
@@ -560,14 +841,14 @@ export default function LiveAuctionMonitorPage() {
               All bids from Round {auction.roundNumber} will be permanently preserved in history.
             </p>
             <form noValidate onSubmit={handleRejectReschedule} className="mt-4 space-y-3.5">
-              <Input
+              <DatePicker
                 label="New Start Date & Time"
                 required
-                type="datetime-local"
+                mode="datetime"
                 value={startsAt}
                 error={rescheduleFieldErrors.startsAt}
-                onChange={(e) => {
-                  setStartsAt(e.target.value);
+                onChange={(val) => {
+                  setStartsAt(val);
                   setRescheduleFieldErrors((prev) => ({
                     ...prev,
                     startsAt: undefined,
@@ -575,14 +856,14 @@ export default function LiveAuctionMonitorPage() {
                   }));
                 }}
               />
-              <Input
+              <DatePicker
                 label="New End Date & Time"
                 required
-                type="datetime-local"
+                mode="datetime"
                 value={endsAt}
                 error={rescheduleFieldErrors.endsAt}
-                onChange={(e) => {
-                  setEndsAt(e.target.value);
+                onChange={(val) => {
+                  setEndsAt(val);
                   setRescheduleFieldErrors((prev) => ({ ...prev, endsAt: undefined }));
                 }}
               />

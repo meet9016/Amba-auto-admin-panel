@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Building2, CheckCircle2, Plus, ShieldBan, UserCheck, Users, X } from "lucide-react";
+import { Building2, CheckCircle2, Plus, ShieldBan, Trophy, UserCheck, Users, X } from "lucide-react";
 import { adminFetch } from "@/lib/api";
 import {
   FieldErrors,
@@ -11,6 +11,7 @@ import {
   validateRequiredText,
 } from "@/lib/validation";
 import { Input } from "@/components/ui";
+import { Auction } from "@/types";
 
 type DealerField =
   | "dealershipName"
@@ -58,13 +59,19 @@ interface DealerRow {
     city: string;
     approvalStatus: "PENDING" | "APPROVED" | "SUSPENDED";
   } | null;
-  _count: { bids: number; highestIn: number };
+  _count: {
+    bids: number;
+    auctionsBid?: number;
+    won?: number;
+    highestIn: number;
+  };
 }
 
 export default function CustomersAndDealersPage() {
   const [tab, setTab] = useState<"customers" | "dealers">("dealers");
   const [customers, setCustomers] = useState<CustomerRow[]>([]);
   const [dealers, setDealers] = useState<DealerRow[]>([]);
+  const [wonFromAuctions, setWonFromAuctions] = useState<Record<string, number>>({});
   const [dealerModal, setDealerModal] = useState(false);
   const [dealerForm, setDealerForm] = useState(emptyDealerForm);
   const [dealerErrors, setDealerErrors] = useState<FieldErrors<DealerField>>({});
@@ -72,10 +79,18 @@ export default function CustomersAndDealersPage() {
   const [dealerSubmitting, setDealerSubmitting] = useState(false);
 
   const loadAll = useCallback(async () => {
-    const [c, d] = await Promise.all([
+    const [c, d, auctions] = await Promise.all([
       adminFetch<CustomerRow[]>("/admin/customers"),
       adminFetch<DealerRow[]>("/admin/dealers"),
+      adminFetch<Auction[]>("/admin/auctions").catch(() => [] as Auction[]),
     ]);
+    const wonMap: Record<string, number> = {};
+    for (const a of auctions) {
+      if (a.status === "APPROVED" && a.highestBidderId) {
+        wonMap[a.highestBidderId] = (wonMap[a.highestBidderId] ?? 0) + 1;
+      }
+    }
+    setWonFromAuctions(wonMap);
     setCustomers(c);
     setDealers(d);
   }, []);
@@ -213,12 +228,15 @@ export default function CustomersAndDealersPage() {
                 <th className="px-4 py-3">Contact</th>
                 <th className="px-4 py-3">License &amp; City</th>
                 <th className="px-4 py-3">Bids</th>
+                <th className="px-4 py-3">Bids Won</th>
                 <th className="px-4 py-3">Approval</th>
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {dealers.map((d) => (
+              {dealers.map((d) => {
+                const wonCount = d._count.won ?? wonFromAuctions[d.id] ?? 0;
+                return (
                 <tr key={d.id}>
                   <td className="px-4 py-3">
                     <p className="font-semibold text-slate-900">
@@ -234,7 +252,31 @@ export default function CustomersAndDealersPage() {
                     <p>{d.dealerProfile?.licenseNumber}</p>
                     <p>{d.dealerProfile?.city}</p>
                   </td>
-                  <td className="px-4 py-3 text-xs font-semibold">{d._count.bids}</td>
+                  <td className="px-4 py-3 text-xs text-slate-600">
+                    <p className="font-semibold text-slate-900">
+                      {d._count.bids} {d._count.bids === 1 ? "bid" : "bids"}
+                    </p>
+                    {d._count.auctionsBid !== undefined && (
+                      <p className="text-[11px] text-slate-500">
+                        {d._count.auctionsBid}{" "}
+                        {d._count.auctionsBid === 1 ? "auction" : "auctions"}
+                      </p>
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                        wonCount > 0
+                          ? "bg-emerald-50 text-emerald-700"
+                          : "bg-slate-100 text-slate-600"
+                      }`}
+                    >
+                      {wonCount > 0 && (
+                        <Trophy className="h-3 w-3 text-emerald-600" />
+                      )}
+                      {wonCount} won
+                    </span>
+                  </td>
                   <td className="px-4 py-3">
                     <span
                       className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
@@ -269,7 +311,8 @@ export default function CustomersAndDealersPage() {
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

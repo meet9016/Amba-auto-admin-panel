@@ -2,6 +2,8 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import {
+  Bike,
+  Car,
   CheckCircle2,
   Copy,
   Edit3,
@@ -43,11 +45,7 @@ type VehicleField =
   | "registrationCity"
   | "description";
 
-const vehicleTypeFilterOptions = [
-  { value: "", label: "All Types" },
-  { value: "CAR", label: "Cars Only" },
-  { value: "BIKE", label: "Bikes Only" },
-];
+type VehicleTab = "CAR" | "BIKE";
 
 const vehicleTypeOptions = [
   { value: "CAR", label: "Car" },
@@ -114,7 +112,7 @@ const emptyVehicleForm = {
 export default function AdminVehiclesPage() {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [loading, setLoading] = useState(true);
-  const [typeFilter, setTypeFilter] = useState("");
+  const [activeTab, setActiveTab] = useState<VehicleTab>("CAR");
   const [search, setSearch] = useState("");
 
   // Modal state
@@ -141,14 +139,13 @@ export default function AdminVehiclesPage() {
     setLoading(true);
     try {
       const params = new URLSearchParams();
-      if (typeFilter) params.set("type", typeFilter);
       if (search.trim()) params.set("q", search.trim());
       const res = await adminFetch<Vehicle[]>(`/admin/vehicles?${params.toString()}`);
       setVehicles(res);
     } finally {
       setLoading(false);
     }
-  }, [typeFilter, search]);
+  }, [search]);
 
   useEffect(() => {
     loadVehicles();
@@ -423,6 +420,10 @@ export default function AdminVehiclesPage() {
     }
   };
 
+  const carVehicles = vehicles.filter((v) => v.type === "CAR");
+  const bikeVehicles = vehicles.filter((v) => v.type === "BIKE");
+  const visibleVehicles = activeTab === "CAR" ? carVehicles : bikeVehicles;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -434,13 +435,43 @@ export default function AdminVehiclesPage() {
             Manage vehicles, images, specifications, documents, prices, and publish status.
           </p>
         </div>
-        <button
-          onClick={openCreate}
-          className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
-        >
-          <Plus className="h-4 w-4" />
-          Add Car / Bike
-        </button>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveTab("CAR")}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
+                activeTab === "CAR"
+                  ? "bg-slate-900 text-white shadow-xs"
+                  : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              <Car className="h-4 w-4" />
+              Cars ({carVehicles.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("BIKE")}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
+                activeTab === "BIKE"
+                  ? "bg-slate-900 text-white shadow-xs"
+                  : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              <Bike className="h-4 w-4" />
+              Bikes ({bikeVehicles.length})
+            </button>
+          </div>
+
+          <button
+            onClick={openCreate}
+            className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+          >
+            <Plus className="h-4 w-4" />
+            Add Car / Bike
+          </button>
+        </div>
       </div>
 
       {/* Filters */}
@@ -452,13 +483,6 @@ export default function AdminVehiclesPage() {
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search by title, brand, registration..."
           containerClassName="flex-1 min-w-[200px]"
-        />
-        <Select
-          aria-label="Filter by vehicle type"
-          value={typeFilter}
-          onChange={(e) => setTypeFilter(e.target.value)}
-          options={vehicleTypeFilterOptions}
-          containerClassName="min-w-[150px]"
         />
       </div>
 
@@ -489,8 +513,14 @@ export default function AdminVehiclesPage() {
                   Loading inventory...
                 </td>
               </tr>
+            ) : visibleVehicles.length === 0 ? (
+              <tr>
+                <td colSpan={7} className="p-10 text-center text-sm text-slate-500">
+                  {activeTab === "CAR" ? "No cars found." : "No bikes found."}
+                </td>
+              </tr>
             ) : (
-              vehicles.map((v) => (
+              visibleVehicles.map((v) => (
                 <tr key={v.id} className="hover:bg-slate-50/70">
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-3">

@@ -1,11 +1,22 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, XCircle } from "lucide-react";
+import {
+  AlertTriangle,
+  Bike,
+  Car,
+  CheckCircle2,
+  PackageCheck,
+  X,
+  XCircle,
+} from "lucide-react";
 import { adminFetch } from "@/lib/api";
 import { formatPrice } from "@/lib/format";
-import { MediaImage, Select } from "@/components/ui";
+import { MediaImage, Select, Textarea } from "@/components/ui";
 import { Booking } from "@/types";
+
+type BookingActionStatus = "CONFIRMED" | "REJECTED" | "CANCELLED" | "COMPLETED";
+type BookingVehicleTab = "CAR" | "BIKE";
 
 const bookingFilterOptions = [
   { value: "", label: "All Statuses" },
@@ -16,11 +27,90 @@ const bookingFilterOptions = [
   { value: "CANCELLED", label: "Cancelled" },
 ];
 
+const STATUS_BADGE_MAP: Record<Booking["status"], string> = {
+  PENDING: "border-amber-200 bg-amber-50 text-amber-700",
+  CONFIRMED: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  COMPLETED: "border-blue-200 bg-blue-50 text-blue-700",
+  REJECTED: "border-rose-200 bg-rose-50 text-rose-700",
+  CANCELLED: "border-slate-200 bg-slate-100 text-slate-600",
+};
+
+const ACTION_META: Record<
+  BookingActionStatus,
+  {
+    title: string;
+    subtitle: string;
+    notice?: string;
+    noticeTone?: "amber" | "blue" | "rose";
+    confirmLabel: string;
+    submittingLabel: string;
+    buttonClass: string;
+    iconBgClass: string;
+    Icon: React.ComponentType<{ className?: string }>;
+  }
+> = {
+  CONFIRMED: {
+    title: "Confirm Vehicle Booking",
+    subtitle: "Approve customer request and reserve this vehicle",
+    notice:
+      "Confirming this booking locks the vehicle as BOOKED and automatically rejects competing pending requests.",
+    noticeTone: "amber",
+    confirmLabel: "Confirm Booking",
+    submittingLabel: "Confirming...",
+    buttonClass: "bg-emerald-600 hover:bg-emerald-700",
+    iconBgClass: "bg-emerald-50 text-emerald-600",
+    Icon: CheckCircle2,
+  },
+  REJECTED: {
+    title: "Reject Booking Request",
+    subtitle: "Decline this pending customer booking",
+    confirmLabel: "Reject Booking",
+    submittingLabel: "Rejecting...",
+    buttonClass: "bg-rose-600 hover:bg-rose-700",
+    iconBgClass: "bg-rose-50 text-rose-600",
+    Icon: XCircle,
+  },
+  COMPLETED: {
+    title: "Mark Sold & Ready for Handover",
+    subtitle: "Complete direct sale from confirmed booking",
+    notice:
+      "This marks the vehicle as SOLD and creates a pending vehicle handover record.",
+    noticeTone: "blue",
+    confirmLabel: "Mark Sold / Handover",
+    submittingLabel: "Updating...",
+    buttonClass: "bg-blue-600 hover:bg-blue-700",
+    iconBgClass: "bg-blue-50 text-blue-600",
+    Icon: PackageCheck,
+  },
+  CANCELLED: {
+    title: "Cancel Confirmed Booking",
+    subtitle: "Release the vehicle reservation",
+    notice:
+      "Cancelling a confirmed booking releases the vehicle back to AVAILABLE status.",
+    noticeTone: "rose",
+    confirmLabel: "Cancel Booking",
+    submittingLabel: "Cancelling...",
+    buttonClass: "bg-slate-900 hover:bg-slate-800",
+    iconBgClass: "bg-amber-50 text-amber-600",
+    Icon: AlertTriangle,
+  },
+};
+
 export default function AdminBookingsPage() {
   const [bookings, setBookings] = useState<Booking[]>([]);
+  const [activeTab, setActiveTab] = useState<BookingVehicleTab>("CAR");
   const [statusFilter, setStatusFilter] = useState("");
   const [loading, setLoading] = useState(true);
   const [actionError, setActionError] = useState<string | null>(null);
+
+  // Action confirmation modal state
+  const [pendingAction, setPendingAction] = useState<{
+    booking: Booking;
+    status: BookingActionStatus;
+  } | null>(null);
+  const [adminNotes, setAdminNotes] = useState("");
+  const [submittingAction, setSubmittingAction] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
 
   const loadBookings = useCallback(async () => {
     setLoading(true);
@@ -39,22 +129,52 @@ export default function AdminBookingsPage() {
     loadBookings();
   }, [loadBookings]);
 
-  const updateStatus = async (
-    id: string,
-    status: "CONFIRMED" | "REJECTED" | "CANCELLED" | "COMPLETED"
-  ) => {
+  const openActionModal = (booking: Booking, status: BookingActionStatus) => {
     setActionError(null);
-    const adminNotes = prompt(`Optional note for marking booking ${status}:`, "") || undefined;
+    setModalError(null);
+    setAdminNotes("");
+    setPendingAction({ booking, status });
+  };
+
+  const closeActionModal = () => {
+    if (submittingAction) return;
+    setPendingAction(null);
+    setAdminNotes("");
+    setModalError(null);
+  };
+
+  const handleConfirmAction = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pendingAction) return;
+    setModalError(null);
+    setActionError(null);
+    setSubmittingAction(true);
     try {
-      await adminFetch(`/admin/bookings/${id}/status`, {
+      await adminFetch(`/admin/bookings/${pendingAction.booking.id}/status`, {
         method: "PATCH",
-        body: JSON.stringify({ status, adminNotes }),
+        body: JSON.stringify({
+          status: pendingAction.status,
+          adminNotes: adminNotes.trim() || undefined,
+        }),
       });
-      loadBookings();
+      setPendingAction(null);
+      setAdminNotes("");
+      await loadBookings();
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Failed to update booking");
+      setModalError(
+        err instanceof Error ? err.message : "Failed to update booking"
+      );
+    } finally {
+      setSubmittingAction(false);
     }
   };
+
+  const carBookings = bookings.filter((b) => b.vehicle?.type === "CAR");
+  const bikeBookings = bookings.filter((b) => b.vehicle?.type === "BIKE");
+  const visibleBookings = activeTab === "CAR" ? carBookings : bikeBookings;
+
+  const activeMeta = pendingAction ? ACTION_META[pendingAction.status] : null;
+  const ActiveIcon = activeMeta?.Icon;
 
   return (
     <div className="space-y-6">
@@ -67,13 +187,41 @@ export default function AdminBookingsPage() {
             Confirming a booking locks the vehicle and automatically rejects competing pending requests.
           </p>
         </div>
-        <Select
-          aria-label="Filter bookings by status"
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          options={bookingFilterOptions}
-          containerClassName="min-w-[170px]"
-        />
+
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveTab("CAR")}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${activeTab === "CAR"
+                  ? "bg-slate-900 text-white shadow-xs"
+                  : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                }`}
+            >
+              <Car className="h-4 w-4" />
+              Cars ({carBookings.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("BIKE")}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${activeTab === "BIKE"
+                  ? "bg-slate-900 text-white shadow-xs"
+                  : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                }`}
+            >
+              <Bike className="h-4 w-4" />
+              Bikes ({bikeBookings.length})
+            </button>
+          </div>
+
+          <Select
+            aria-label="Filter bookings by status"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            options={bookingFilterOptions}
+            containerClassName="min-w-[170px]"
+          />
+        </div>
       </div>
 
       {actionError && (
@@ -82,91 +230,267 @@ export default function AdminBookingsPage() {
         </div>
       )}
 
-      <div className="space-y-4">
-        {loading ? (
-          <div className="h-40 animate-pulse rounded-2xl bg-white" />
-        ) : bookings.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-            No bookings found.
-          </div>
-        ) : (
-          bookings.map((b) => (
-            <div
-              key={b.id}
-              className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 lg:flex-row lg:items-center"
-            >
-              <div className="flex items-start gap-4">
-                <MediaImage
-                  url={b.vehicle.images?.[0]?.url}
-                  className="h-20 w-28 rounded-xl object-cover"
-                />
-                <div>
-                  <span className="text-xs font-semibold text-blue-600">
-                    {b.bookingCode} • Vehicle Status: {b.vehicle.status}
-                  </span>
-                  <h3 className="text-base font-bold text-slate-900">
-                    {b.vehicle.title}
-                  </h3>
-                  <p className="text-xs text-slate-600">
-                    Customer: <strong>{b.customer.name}</strong> ({b.customer.email}) •{" "}
-                    {b.phone}
-                  </p>
-                  <p className="mt-1 text-xs font-semibold text-slate-800">
-                    Price: {formatPrice(b.vehicle.price)}
-                  </p>
-                  {b.customerNotes && (
-                    <p className="mt-1 text-xs text-slate-500">
-                      Customer Note: &ldquo;{b.customerNotes}&rdquo;
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+            <tr>
+              <th className="px-4 py-3">Booking &amp; Vehicle</th>
+              <th className="px-4 py-3">Customer</th>
+              <th className="px-4 py-3">Price</th>
+              <th className="px-4 py-3">Notes</th>
+              <th className="px-4 py-3">Status</th>
+              <th className="px-4 py-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {loading ? (
+              <tr>
+                <td colSpan={6} className="p-8 text-center text-sm text-slate-400">
+                  Loading bookings...
+                </td>
+              </tr>
+            ) : visibleBookings.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="p-10 text-center text-sm text-slate-500">
+                  {activeTab === "CAR"
+                    ? "No car bookings found."
+                    : "No bike bookings found."}
+                </td>
+              </tr>
+            ) : (
+              visibleBookings.map((b) => (
+                <tr key={b.id} className="hover:bg-slate-50/70">
+                  <td className="px-4 py-3.5">
+                    <div className="flex items-center gap-3">
+                      <MediaImage
+                        url={b.vehicle.images?.[0]?.url}
+                        alt={b.vehicle.title}
+                        className="h-12 w-18 shrink-0 rounded-lg object-cover"
+                      />
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-semibold text-blue-600">
+                          {b.bookingCode} • {b.vehicle.status}
+                        </p>
+                        <p className="font-semibold text-slate-900">
+                          {b.vehicle.title}
+                        </p>
+                      </div>
+                    </div>
+                  </td>
+
+                  <td className="px-4 py-3.5 text-xs text-slate-600">
+                    <p className="text-sm font-semibold text-slate-900">
+                      {b.customer.name}
                     </p>
-                  )}
+                    <p>{b.customer.email}</p>
+                    <p className="text-slate-500">
+                      {b.phone && b.phone !== "N/A" ? b.phone : "—"}
+                    </p>
+                  </td>
+
+                  <td className="px-4 py-3.5 whitespace-nowrap font-semibold text-slate-900">
+                    {formatPrice(b.vehicle.price)}
+                  </td>
+
+                  <td className="max-w-[240px] px-4 py-3.5 text-xs text-slate-600">
+                    {b.customerNotes || b.adminNotes ? (
+                      <div className="space-y-1">
+                        {b.customerNotes && (
+                          <p className="line-clamp-2 text-slate-600">
+                            <span className="font-semibold text-slate-700">Customer:</span>{" "}
+                            &ldquo;{b.customerNotes}&rdquo;
+                          </p>
+                        )}
+                        {b.adminNotes && (
+                          <p className="line-clamp-2 text-slate-500">
+                            <span className="font-semibold text-slate-700">Admin:</span>{" "}
+                            {b.adminNotes}
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      <span className="text-slate-400">—</span>
+                    )}
+                  </td>
+
+                  <td className="px-4 py-3.5 whitespace-nowrap">
+                    <span
+                      className={`inline-flex rounded-full border px-2.5 py-1 text-[11px] font-semibold ${STATUS_BADGE_MAP[b.status]
+                        }`}
+                    >
+                      {b.status}
+                    </span>
+                  </td>
+
+                  <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                    <div className="inline-flex flex-wrap items-center justify-end gap-2">
+                      {b.status === "PENDING" && (
+                        <>
+                          <button
+                            onClick={() => openActionModal(b, "CONFIRMED")}
+                            className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700"
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            Confirm Booking
+                          </button>
+                          <button
+                            onClick={() => openActionModal(b, "REJECTED")}
+                            className="inline-flex items-center gap-1 rounded-xl border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-50"
+                          >
+                            <XCircle className="h-3.5 w-3.5" />
+                            Reject
+                          </button>
+                        </>
+                      )}
+
+                      {b.status === "CONFIRMED" && (
+                        <>
+                          <button
+                            onClick={() => openActionModal(b, "COMPLETED")}
+                            className="rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-700"
+                          >
+                            Mark Sold / Ready for Handover
+                          </button>
+                          <button
+                            onClick={() => openActionModal(b, "CANCELLED")}
+                            className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                          >
+                            Cancel
+                          </button>
+                        </>
+                      )}
+
+                      {b.status !== "PENDING" && b.status !== "CONFIRMED" && (
+                        <span className="text-xs text-slate-400">—</span>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Professional Booking Status Confirmation Modal */}
+      {pendingAction && activeMeta && ActiveIcon && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="booking-action-title"
+        >
+          <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
+              <div className="flex items-start gap-3">
+                <div
+                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${activeMeta.iconBgClass}`}
+                >
+                  <ActiveIcon className="h-5 w-5" />
+                </div>
+                <div>
+                  <h2
+                    id="booking-action-title"
+                    className="text-lg font-bold text-slate-900"
+                  >
+                    {activeMeta.title}
+                  </h2>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    {activeMeta.subtitle}
+                  </p>
                 </div>
               </div>
+              <button
+                type="button"
+                onClick={closeActionModal}
+                disabled={submittingAction}
+                className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50"
+                aria-label="Close modal"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="mr-2 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
-                  {b.status}
-                </span>
-
-                {b.status === "PENDING" && (
-                  <>
-                    <button
-                      onClick={() => updateStatus(b.id, "CONFIRMED")}
-                      className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      Confirm Booking
-                    </button>
-                    <button
-                      onClick={() => updateStatus(b.id, "REJECTED")}
-                      className="inline-flex items-center gap-1 rounded-xl border border-rose-200 px-3.5 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50"
-                    >
-                      <XCircle className="h-3.5 w-3.5" />
-                      Reject
-                    </button>
-                  </>
-                )}
-
-                {b.status === "CONFIRMED" && (
-                  <>
-                    <button
-                      onClick={() => updateStatus(b.id, "COMPLETED")}
-                      className="rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700"
-                    >
-                      Mark Sold / Ready for Handover
-                    </button>
-                    <button
-                      onClick={() => updateStatus(b.id, "CANCELLED")}
-                      className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                    >
-                      Cancel
-                    </button>
-                  </>
+            <form onSubmit={handleConfirmAction} className="mt-4 space-y-4">
+              <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-blue-600">
+                    {pendingAction.booking.bookingCode}
+                  </span>
+                  <span className="font-bold text-slate-900">
+                    {formatPrice(pendingAction.booking.vehicle.price)}
+                  </span>
+                </div>
+                <p className="mt-1 text-sm font-semibold text-slate-900">
+                  {pendingAction.booking.vehicle.title}
+                </p>
+                <p className="mt-1 text-slate-600">
+                  Customer: <strong className="text-slate-800">{pendingAction.booking.customer.name}</strong>{" "}
+                  ({pendingAction.booking.customer.email})
+                  {pendingAction.booking.phone && pendingAction.booking.phone !== "N/A"
+                    ? ` • ${pendingAction.booking.phone}`
+                    : ""}
+                </p>
+                {pendingAction.booking.customerNotes && (
+                  <p className="mt-1.5 border-t border-slate-200/80 pt-1.5 text-slate-500">
+                    Customer Note: &ldquo;{pendingAction.booking.customerNotes}&rdquo;
+                  </p>
                 )}
               </div>
-            </div>
-          ))
-        )}
-      </div>
+
+              {activeMeta.notice && (
+                <div
+                  className={`rounded-xl border px-3.5 py-2.5 text-xs font-medium ${activeMeta.noticeTone === "amber"
+                    ? "border-amber-200 bg-amber-50/80 text-amber-800"
+                    : activeMeta.noticeTone === "blue"
+                      ? "border-blue-200 bg-blue-50/80 text-blue-800"
+                      : "border-rose-200 bg-rose-50/80 text-rose-800"
+                    }`}
+                >
+                  {activeMeta.notice}
+                </div>
+              )}
+
+              <Textarea
+                label="Admin Note (Optional)"
+                rows={3}
+                value={adminNotes}
+                onChange={(e) => setAdminNotes(e.target.value)}
+                placeholder="Add showroom instructions, inspection time, or internal note..."
+              />
+
+              {modalError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-700"
+                >
+                  {modalError}
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={closeActionModal}
+                  disabled={submittingAction}
+                  className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingAction}
+                  className={`rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition disabled:opacity-50 ${activeMeta.buttonClass}`}
+                >
+                  {submittingAction
+                    ? activeMeta.submittingLabel
+                    : activeMeta.confirmLabel}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

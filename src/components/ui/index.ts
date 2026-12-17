@@ -1,3 +1,5 @@
+export { DatePicker } from "./DatePicker";
+export type { DatePickerProps } from "./DatePicker";
 export { FormField } from "./FormField";
 export type { FormFieldProps } from "./FormField";
 export { Input } from "./Input";

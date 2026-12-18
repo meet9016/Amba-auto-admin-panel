@@ -1,5 +1,4 @@
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api/v1";
+import { getApiUrl } from "@/lib/config";
 
 export function getAdminToken(): string | null {
   if (typeof window === "undefined") return null;
@@ -28,7 +27,14 @@ export async function adminFetch<T>(
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const res = await fetch(`${API_URL}${path}`, {
+  const apiUrl = getApiUrl();
+  if (!apiUrl) {
+    throw new Error(
+      "API URL is not configured. Set NEXT_PUBLIC_API_URL in your deployment environment."
+    );
+  }
+
+  const res = await fetch(`${apiUrl}${path}`, {
     ...options,
     headers,
     cache: "no-store",
@@ -49,7 +55,14 @@ export async function uploadAdminFile(
   const formData = new FormData();
   formData.append("file", file);
 
-  const res = await fetch(`${API_URL}/admin/uploads?folder=${folder}`, {
+  const apiUrl = getApiUrl();
+  if (!apiUrl) {
+    throw new Error(
+      "API URL is not configured. Set NEXT_PUBLIC_API_URL in your deployment environment."
+    );
+  }
+
+  const res = await fetch(`${apiUrl}/admin/uploads?folder=${folder}`, {
     method: "POST",
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     body: formData,

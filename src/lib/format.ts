@@ -1,5 +1,4 @@
-const BACKEND_URL =
-  process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:5000";
+import { getBackendUrl } from "@/lib/config";
 
 export function formatPrice(amount?: number | null): string {
   if (amount === null || amount === undefined) return "—";
@@ -18,7 +17,11 @@ export function resolveMediaUrl(url?: string | null): string | null {
   if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
     return trimmed;
   }
-  return `${BACKEND_URL}${trimmed.startsWith("/") ? trimmed : `/${trimmed}`}`;
+  const backendUrl = getBackendUrl();
+  if (!backendUrl) {
+    return trimmed;
+  }
+  return `${backendUrl}${trimmed.startsWith("/") ? trimmed : `/${trimmed}`}`;
 }
 
 export function downloadCsv(filename: string, rows: Record<string, unknown>[]) {

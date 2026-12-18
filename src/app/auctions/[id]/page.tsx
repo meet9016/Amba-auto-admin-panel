@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { adminFetch, getAdminToken } from "@/lib/api";
+import { getBackendUrl } from "@/lib/config";
 import { formatPrice } from "@/lib/format";
 import {
   FieldErrors,
@@ -42,9 +43,6 @@ type RescheduleField =
   | "startingPrice"
   | "bidIncrement"
   | "notes";
-
-const BACKEND_URL =
-  process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:5000";
 
 function RoundHistoryCard({
   round,
@@ -273,9 +271,10 @@ export default function LiveAuctionMonitorPage() {
   useEffect(() => {
     if (!id) return;
     const token = getAdminToken();
-    if (!token) return;
+    const backendUrl = getBackendUrl();
+    if (!token || !backendUrl) return;
 
-    const socket: Socket = io(BACKEND_URL, {
+    const socket: Socket = io(backendUrl, {
       auth: { token },
       transports: ["websocket", "polling"],
     });

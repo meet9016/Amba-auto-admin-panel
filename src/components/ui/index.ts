@@ -1,3 +1,5 @@
+export { ConfirmDeleteModal } from "./ConfirmDeleteModal";
+export type { ConfirmDeleteModalProps } from "./ConfirmDeleteModal";
 export { DatePicker } from "./DatePicker";
 export type { DatePickerProps } from "./DatePicker";
 export { FormField } from "./FormField";

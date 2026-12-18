@@ -26,6 +26,7 @@ import {
   validateRequiredText,
 } from "@/lib/validation";
 import {
+  ConfirmDeleteModal,
   Input,
   MediaImage,
   Pagination,
@@ -137,6 +138,9 @@ export default function AdminVehiclesPage() {
   });
   const [saving, setSaving] = useState(false);
   const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Vehicle | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [tableError, setTableError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors<VehicleField>>({});
@@ -416,14 +420,30 @@ export default function AdminVehiclesPage() {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm("Delete this vehicle permanently?")) return;
+  const openDeleteModal = (vehicle: Vehicle) => {
+    setDeleteTarget(vehicle);
+    setDeleteError(null);
+  };
+
+  const closeDeleteModal = () => {
+    if (deleting) return;
+    setDeleteTarget(null);
+    setDeleteError(null);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    setDeleteError(null);
     setTableError(null);
     try {
-      await adminFetch(`/admin/vehicles/${id}`, { method: "DELETE" });
-      loadVehicles();
+      await adminFetch(`/admin/vehicles/${deleteTarget.id}`, { method: "DELETE" });
+      setDeleteTarget(null);
+      await loadVehicles();
     } catch (err) {
-      setTableError(err instanceof Error ? err.message : "Cannot delete vehicle");
+      setDeleteError(err instanceof Error ? err.message : "Cannot delete vehicle");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -599,7 +619,7 @@ export default function AdminVehiclesPage() {
                         <Copy className="h-4 w-4" />
                       </button>
                       <button
-                        onClick={() => handleDelete(v.id)}
+                        onClick={() => openDeleteModal(v)}
                         className="rounded-lg border border-rose-200 p-2 text-rose-600 hover:bg-rose-50"
                         title="Delete"
                       >
@@ -1152,6 +1172,24 @@ export default function AdminVehiclesPage() {
           </div>
         </div>
       )}
+
+      <ConfirmDeleteModal
+        open={Boolean(deleteTarget)}
+        onClose={closeDeleteModal}
+        onConfirm={handleConfirmDelete}
+        title="Delete Vehicle"
+        description="Are you sure you want to permanently remove this vehicle from inventory? This action cannot be undone."
+        itemTitle={deleteTarget?.title}
+        itemSubtitle={
+          deleteTarget
+            ? `${deleteTarget.code} • ${deleteTarget.registrationNumber} • ${formatPrice(deleteTarget.price)}`
+            : undefined
+        }
+        confirmLabel="Delete Vehicle"
+        loadingLabel="Deleting..."
+        loading={deleting}
+        error={deleteError}
+      />
     </div>
   );
 }

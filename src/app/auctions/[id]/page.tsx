@@ -44,6 +44,20 @@ type RescheduleField =
   | "bidIncrement"
   | "notes";
 
+function formatRoundDateTime(iso?: string | null) {
+  if (!iso) return "—";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
+}
+
 function RoundHistoryCard({
   round,
   isCurrentRound,
@@ -126,6 +140,30 @@ function RoundHistoryCard({
             {sortedBids.length} {sortedBids.length === 1 ? "bid" : "bids"}
           </span>
         </div>
+      </div>
+
+      {/* Round Schedule / Timing Strip */}
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-b border-slate-200/70 bg-slate-50/80 px-4 py-2 text-xs text-slate-600">
+        <span className="inline-flex items-center gap-1.5">
+          <Clock className="h-3.5 w-3.5 text-slate-400" />
+          <span className="font-medium text-slate-500">
+            {round.status === "SCHEDULED" ? "Starts:" : "Started:"}
+          </span>
+          <strong className="font-semibold text-slate-800">
+            {formatRoundDateTime(round.startsAt)}
+          </strong>
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <Clock className="h-3.5 w-3.5 text-slate-400" />
+          <span className="font-medium text-slate-500">
+            {round.status === "SCHEDULED" || round.status === "LIVE"
+              ? "Ends:"
+              : "Ended:"}
+          </span>
+          <strong className="font-semibold text-slate-800">
+            {formatRoundDateTime(round.endsAt)}
+          </strong>
+        </span>
       </div>
 
       {round.adminDecisionNotes && (

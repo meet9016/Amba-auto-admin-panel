@@ -242,28 +242,30 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
                       role="option"
                       aria-selected={isSelected}
                       aria-disabled={opt.disabled}
-                      onMouseEnter={() => setActiveIndex(idx)}
+                      onMouseEnter={() => {
+                        if (!opt.disabled) setActiveIndex(idx);
+                      }}
                       onClick={() => {
                         if (!opt.disabled) selectValue(opt.value);
                       }}
-                      className={`flex cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 transition ${
+                      className={`flex items-center justify-between gap-2 rounded-lg px-3 py-2 transition ${
                         selectSize === "sm" ? "text-xs" : "text-sm"
                       } ${
                         opt.disabled
-                          ? "cursor-not-allowed opacity-45"
+                          ? "cursor-not-allowed text-slate-400 opacity-50"
                           : isSelected
                           ? variant === "dark"
-                            ? "bg-blue-600/20 font-medium text-blue-400"
-                            : "bg-blue-50 font-medium text-blue-700"
+                            ? "cursor-pointer bg-blue-600/20 font-medium text-blue-400"
+                            : "cursor-pointer bg-blue-50 font-medium text-blue-700"
                           : isFocused
                           ? variant === "dark"
-                            ? "bg-slate-800 text-white"
-                            : "bg-slate-100 text-slate-900"
+                            ? "cursor-pointer bg-slate-800 text-white"
+                            : "cursor-pointer bg-slate-100 text-slate-900"
                           : isEmptyPlaceholder
-                          ? "text-slate-400 hover:bg-slate-50"
+                          ? "cursor-pointer text-slate-400 hover:bg-slate-50"
                           : variant === "dark"
-                          ? "text-slate-200 hover:bg-slate-800"
-                          : "text-slate-700 hover:bg-slate-50"
+                          ? "cursor-pointer text-slate-200 hover:bg-slate-800"
+                          : "cursor-pointer text-slate-700 hover:bg-slate-50"
                       }`}
                     >
                       <span className="truncate">{opt.label}</span>

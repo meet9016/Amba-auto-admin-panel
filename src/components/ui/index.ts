@@ -10,6 +10,8 @@ export { MediaImage } from "./MediaImage";
 export type { MediaImageProps } from "./MediaImage";
 export { Pagination, usePagination } from "./Pagination";
 export type { PaginationProps, PaginationState } from "./Pagination";
+export { RefreshButton } from "./RefreshButton";
+export type { RefreshButtonProps } from "./RefreshButton";
 export { Select } from "./Select";
 export type { SelectOption, SelectProps } from "./Select";
 export { Textarea } from "./Textarea";

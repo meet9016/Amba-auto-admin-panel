@@ -11,7 +11,13 @@ import {
   validatePositiveNumber,
   validateRequiredText,
 } from "@/lib/validation";
-import { Input, MediaImage, Select, Textarea } from "@/components/ui";
+import {
+  Input,
+  MediaImage,
+  RefreshButton,
+  Select,
+  Textarea,
+} from "@/components/ui";
 import { Handover, Vehicle } from "@/types";
 
 type HandoverField = "vehicleId" | "buyerName" | "buyerPhone" | "finalPrice";
@@ -152,18 +158,21 @@ export default function AdminHandoversPage() {
             Track direct customer sales and approved dealer auction wins through final vehicle handover.
           </p>
         </div>
-        <button
-          onClick={() => {
-            setForm(initialHandoverForm);
-            setErrors({});
-            setSubmitError(null);
-            setModalOpen(true);
-          }}
-          className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
-        >
-          <Plus className="h-4 w-4" />
-          Record Direct Sale Handover
-        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <RefreshButton onClick={loadData} loading={loading} />
+          <button
+            onClick={() => {
+              setForm(initialHandoverForm);
+              setErrors({});
+              setSubmitError(null);
+              setModalOpen(true);
+            }}
+            className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+          >
+            <Plus className="h-4 w-4" />
+            Record Direct Sale Handover
+          </button>
+        </div>
       </div>
 
       {loading ? (

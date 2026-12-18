@@ -10,7 +10,7 @@ import {
   validatePhone,
   validateRequiredText,
 } from "@/lib/validation";
-import { Input, Pagination, usePagination } from "@/components/ui";
+import { Input, Pagination, RefreshButton, usePagination } from "@/components/ui";
 import { Auction } from "@/types";
 
 type DealerField =
@@ -77,25 +77,31 @@ export default function CustomersAndDealersPage() {
   const [dealerErrors, setDealerErrors] = useState<FieldErrors<DealerField>>({});
   const [dealerSubmitError, setDealerSubmitError] = useState<string | null>(null);
   const [dealerSubmitting, setDealerSubmitting] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   const dealerPagination = usePagination(dealers, 10, tab);
   const customerPagination = usePagination(customers, 10, tab);
 
   const loadAll = useCallback(async () => {
-    const [c, d, auctions] = await Promise.all([
-      adminFetch<CustomerRow[]>("/admin/customers"),
-      adminFetch<DealerRow[]>("/admin/dealers"),
-      adminFetch<Auction[]>("/admin/auctions").catch(() => [] as Auction[]),
-    ]);
-    const wonMap: Record<string, number> = {};
-    for (const a of auctions) {
-      if (a.status === "APPROVED" && a.highestBidderId) {
-        wonMap[a.highestBidderId] = (wonMap[a.highestBidderId] ?? 0) + 1;
+    setRefreshing(true);
+    try {
+      const [c, d, auctions] = await Promise.all([
+        adminFetch<CustomerRow[]>("/admin/customers"),
+        adminFetch<DealerRow[]>("/admin/dealers"),
+        adminFetch<Auction[]>("/admin/auctions").catch(() => [] as Auction[]),
+      ]);
+      const wonMap: Record<string, number> = {};
+      for (const a of auctions) {
+        if (a.status === "APPROVED" && a.highestBidderId) {
+          wonMap[a.highestBidderId] = (wonMap[a.highestBidderId] ?? 0) + 1;
+        }
       }
+      setWonFromAuctions(wonMap);
+      setCustomers(c);
+      setDealers(d);
+    } finally {
+      setRefreshing(false);
     }
-    setWonFromAuctions(wonMap);
-    setCustomers(c);
-    setDealers(d);
   }, []);
 
   useEffect(() => {
@@ -206,20 +212,24 @@ export default function CustomersAndDealersPage() {
           </button>
         </div>
 
-        {tab === "dealers" && (
-          <button
-            onClick={() => {
-              setDealerForm(emptyDealerForm);
-              setDealerErrors({});
-              setDealerSubmitError(null);
-              setDealerModal(true);
-            }}
-            className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
-          >
-            <Plus className="h-4 w-4" />
-            Add Approved Dealer
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          <RefreshButton onClick={loadAll} loading={refreshing} />
+
+          {tab === "dealers" && (
+            <button
+              onClick={() => {
+                setDealerForm(emptyDealerForm);
+                setDealerErrors({});
+                setDealerSubmitError(null);
+                setDealerModal(true);
+              }}
+              className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+            >
+              <Plus className="h-4 w-4" />
+              Add Approved Dealer
+            </button>
+          )}
+        </div>
       </div>
 
       {tab === "dealers" ? (

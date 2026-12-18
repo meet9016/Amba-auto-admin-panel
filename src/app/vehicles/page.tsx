@@ -30,6 +30,7 @@ import {
   Input,
   MediaImage,
   Pagination,
+  RefreshButton,
   Select,
   Textarea,
   usePagination,
@@ -84,6 +85,16 @@ const docTypeOptions = [
   { value: "OTHER", label: "Other" },
 ];
 
+const getNextAvailableDocType = (
+  docs: VehicleDocument[]
+): VehicleDocument["docType"] | "" => {
+  const used = new Set(docs.map((d) => d.docType));
+  const firstAvailable = docTypeOptions.find(
+    (opt) => !used.has(opt.value as VehicleDocument["docType"])
+  );
+  return (firstAvailable?.value as VehicleDocument["docType"]) ?? "";
+};
+
 const vehicleStatusOptions = [
   { value: "AVAILABLE", label: "AVAILABLE" },
   { value: "BOOKED", label: "BOOKED" },
@@ -92,6 +103,17 @@ const vehicleStatusOptions = [
   { value: "HANDED_OVER", label: "HANDED_OVER" },
   { value: "ARCHIVED", label: "ARCHIVED" },
 ];
+
+const buildListingTitle = (
+  brand: string,
+  model: string,
+  variant: string,
+  year: string
+) =>
+  [year, brand, model, variant]
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join(" ");
 
 const emptyVehicleForm = {
   type: "" as "" | "CAR" | "BIKE",
@@ -127,10 +149,16 @@ export default function AdminVehiclesPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyVehicleForm);
+  const [titleManuallyEdited, setTitleManuallyEdited] = useState(false);
   const [images, setImages] = useState<VehicleImage[]>([]);
   const [documents, setDocuments] = useState<VehicleDocument[]>([]);
   const [newImageUrl, setNewImageUrl] = useState("");
-  const [newDoc, setNewDoc] = useState<VehicleDocument>({
+  const [newDoc, setNewDoc] = useState<{
+    docType: VehicleDocument["docType"] | "";
+    title: string;
+    fileUrl: string;
+    isVerified: boolean;
+  }>({
     docType: "RC",
     title: "",
     fileUrl: "",
@@ -165,6 +193,7 @@ export default function AdminVehiclesPage() {
   const openCreate = () => {
     setEditingId(null);
     setForm(emptyVehicleForm);
+    setTitleManuallyEdited(false);
     setImages([]);
     setDocuments([]);
     setNewImageUrl("");
@@ -202,14 +231,50 @@ export default function AdminVehiclesPage() {
       isPublished: v.isPublished,
       isFeatured: v.isFeatured,
     });
+    const autoTitle = buildListingTitle(
+      v.brand,
+      v.model,
+      v.variant || "",
+      String(v.year)
+    );
+    setTitleManuallyEdited(Boolean(v.title && v.title.trim() !== autoTitle));
+    const initialDocs = v.documents || [];
     setImages(v.images || []);
-    setDocuments(v.documents || []);
+    setDocuments(initialDocs);
     setNewImageUrl("");
-    setNewDoc({ docType: "RC", title: "", fileUrl: "", isVerified: true });
+    setNewDoc({
+      docType: getNextAvailableDocType(initialDocs),
+      title: "",
+      fileUrl: "",
+      isVerified: true,
+    });
     setError(null);
     setFieldErrors({});
     setDocError(null);
     setModalOpen(true);
+  };
+
+  const updateIdentityField = (
+    field: "brand" | "model" | "variant" | "year",
+    value: string
+  ) => {
+    setForm((prev) => {
+      const next = { ...prev, [field]: value };
+      if (!titleManuallyEdited) {
+        next.title = buildListingTitle(
+          next.brand,
+          next.model,
+          next.variant,
+          next.year
+        );
+      }
+      return next;
+    });
+    setFieldErrors((prev) => ({
+      ...prev,
+      [field]: undefined,
+      ...(!titleManuallyEdited ? { title: undefined } : {}),
+    }));
   };
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -447,6 +512,12 @@ export default function AdminVehiclesPage() {
     }
   };
 
+  const usedDocTypes = new Set(documents.map((d) => d.docType));
+  const availableDocTypeOptions = docTypeOptions.map((opt) => ({
+    ...opt,
+    disabled: usedDocTypes.has(opt.value as VehicleDocument["docType"]),
+  }));
+
   const carVehicles = vehicles.filter((v) => v.type === "CAR");
   const bikeVehicles = vehicles.filter((v) => v.type === "BIKE");
   const visibleVehicles = activeTab === "CAR" ? carVehicles : bikeVehicles;
@@ -495,6 +566,8 @@ export default function AdminVehiclesPage() {
               Bikes ({bikeVehicles.length})
             </button>
           </div>
+
+          <RefreshButton onClick={loadVehicles} loading={loading} />
 
           <button
             onClick={openCreate}
@@ -698,28 +771,12 @@ export default function AdminVehiclesPage() {
                       options={vehicleTypeOptions}
                     />
                     <Input
-                      label="Listing Title"
-                      inputSize="sm"
-                      required
-                      containerClassName="sm:col-span-2"
-                      value={form.title}
-                      error={fieldErrors.title}
-                      onChange={(e) => {
-                        setForm({ ...form, title: e.target.value });
-                        setFieldErrors((prev) => ({ ...prev, title: undefined }));
-                      }}
-                      placeholder="e.g., 2022 Hyundai Creta SX Turbo"
-                    />
-                    <Input
                       label="Brand"
                       inputSize="sm"
                       required
                       value={form.brand}
                       error={fieldErrors.brand}
-                      onChange={(e) => {
-                        setForm({ ...form, brand: e.target.value });
-                        setFieldErrors((prev) => ({ ...prev, brand: undefined }));
-                      }}
+                      onChange={(e) => updateIdentityField("brand", e.target.value)}
                       placeholder="e.g., Hyundai"
                     />
                     <Input
@@ -728,21 +785,18 @@ export default function AdminVehiclesPage() {
                       required
                       value={form.model}
                       error={fieldErrors.model}
-                      onChange={(e) => {
-                        setForm({ ...form, model: e.target.value });
-                        setFieldErrors((prev) => ({ ...prev, model: undefined }));
-                      }}
+                      onChange={(e) => updateIdentityField("model", e.target.value)}
                       placeholder="e.g., Creta"
                     />
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-4">
                     <Input
                       label="Variant"
                       inputSize="sm"
                       value={form.variant}
                       error={fieldErrors.variant}
-                      onChange={(e) => {
-                        setForm({ ...form, variant: e.target.value });
-                        setFieldErrors((prev) => ({ ...prev, variant: undefined }));
-                      }}
+                      onChange={(e) => updateIdentityField("variant", e.target.value)}
                       placeholder="e.g., SX Turbo"
                     />
                     <Input
@@ -755,11 +809,26 @@ export default function AdminVehiclesPage() {
                       placeholder="e.g., 2023"
                       value={form.year}
                       error={fieldErrors.year}
-                      onChange={(e) => {
-                        setForm({ ...form, year: e.target.value });
-                        setFieldErrors((prev) => ({ ...prev, year: undefined }));
-                      }}
+                      onChange={(e) => updateIdentityField("year", e.target.value)}
                     />
+                    <Input
+                      label="Listing Title"
+                      inputSize="sm"
+                      required
+                      containerClassName="sm:col-span-2"
+                      value={form.title}
+                      error={fieldErrors.title}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setForm({ ...form, title: val });
+                        setTitleManuallyEdited(val.trim().length > 0);
+                        setFieldErrors((prev) => ({ ...prev, title: undefined }));
+                      }}
+                      placeholder="e.g., 2022 Hyundai Creta SX Turbo"
+                    />
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-3">
                     <Input
                       label="Asking Price (INR)"
                       inputSize="sm"
@@ -848,6 +917,9 @@ export default function AdminVehiclesPage() {
                       }}
                       placeholder="e.g., Pearl White"
                     />
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
                     <Input
                       label="Registration Number"
                       inputSize="sm"
@@ -1041,14 +1113,20 @@ export default function AdminVehiclesPage() {
                       <Select
                         selectSize="sm"
                         aria-label="Document type"
+                        placeholder={
+                          availableDocTypeOptions.every((opt) => opt.disabled)
+                            ? "All types added"
+                            : undefined
+                        }
                         value={newDoc.docType}
-                        onChange={(e) =>
+                        onChange={(e) => {
                           setNewDoc({
                             ...newDoc,
-                            docType: e.target.value as VehicleDocument["docType"],
-                          })
-                        }
-                        options={docTypeOptions}
+                            docType: e.target.value as VehicleDocument["docType"] | "",
+                          });
+                          setDocError(null);
+                        }}
+                        options={availableDocTypeOptions}
                       />
                       <Input
                         inputSize="sm"
@@ -1080,6 +1158,16 @@ export default function AdminVehiclesPage() {
                         <button
                           type="button"
                           onClick={() => {
+                            if (!newDoc.docType) {
+                              setDocError("All document types have already been added.");
+                              return;
+                            }
+                            if (usedDocTypes.has(newDoc.docType)) {
+                              setDocError(
+                                "This document type is already added. Choose a different type."
+                              );
+                              return;
+                            }
                             if (
                               newDoc.title.trim().length < 2 ||
                               !newDoc.fileUrl.trim()
@@ -1089,17 +1177,19 @@ export default function AdminVehiclesPage() {
                               );
                               return;
                             }
-                            setDocuments((prev) => [
-                              ...prev,
+                            const nextDocs: VehicleDocument[] = [
+                              ...documents,
                               {
-                                ...newDoc,
+                                docType: newDoc.docType,
                                 title: newDoc.title.trim(),
                                 fileUrl: newDoc.fileUrl.trim(),
+                                isVerified: newDoc.isVerified,
                               },
-                            ]);
+                            ];
+                            setDocuments(nextDocs);
                             setDocError(null);
                             setNewDoc({
-                              docType: "RC",
+                              docType: getNextAvailableDocType(nextDocs),
                               title: "",
                               fileUrl: "",
                               isVerified: true,
@@ -1131,9 +1221,16 @@ export default function AdminVehiclesPage() {
                             </span>
                             <button
                               type="button"
-                              onClick={() =>
-                                setDocuments(documents.filter((_, idx) => idx !== i))
-                              }
+                              onClick={() => {
+                                const nextDocs = documents.filter((_, idx) => idx !== i);
+                                setDocuments(nextDocs);
+                                if (!newDoc.docType) {
+                                  setNewDoc((prev) => ({
+                                    ...prev,
+                                    docType: getNextAvailableDocType(nextDocs),
+                                  }));
+                                }
+                              }}
                               className="ml-2 shrink-0 font-medium text-rose-600 hover:underline"
                             >
                               Remove

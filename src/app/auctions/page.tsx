@@ -10,7 +10,13 @@ import {
   hasErrors,
   validatePositiveNumber,
 } from "@/lib/validation";
-import { DatePicker, Input, MediaImage, Select } from "@/components/ui";
+import {
+  DatePicker,
+  Input,
+  MediaImage,
+  RefreshButton,
+  Select,
+} from "@/components/ui";
 import { Auction, Vehicle } from "@/types";
 
 type AuctionField =
@@ -161,6 +167,7 @@ export default function AdminAuctionsPage() {
             options={auctionFilterOptions}
             containerClassName="min-w-[180px]"
           />
+          <RefreshButton onClick={loadData} loading={loading} />
           <button
             onClick={openScheduleModal}
             className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"

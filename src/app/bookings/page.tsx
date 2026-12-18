@@ -15,6 +15,7 @@ import { formatPrice } from "@/lib/format";
 import {
   MediaImage,
   Pagination,
+  RefreshButton,
   Select,
   Textarea,
   usePagination,
@@ -232,6 +233,8 @@ export default function AdminBookingsPage() {
             options={bookingFilterOptions}
             containerClassName="min-w-[170px]"
           />
+
+          <RefreshButton onClick={loadBookings} loading={loading} />
         </div>
       </div>
 

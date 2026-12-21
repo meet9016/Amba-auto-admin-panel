@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Gavel, Play, Plus, Radio, Trophy, X } from "lucide-react";
+import { Gavel, Play, Plus, Radio, Search, Trophy, X } from "lucide-react";
 import { adminFetch } from "@/lib/api";
 import { formatPrice } from "@/lib/format";
 import {
@@ -40,6 +40,7 @@ export default function AdminAuctionsPage() {
   const [auctions, setAuctions] = useState<Auction[]>([]);
   const [availableVehicles, setAvailableVehicles] = useState<Vehicle[]>([]);
   const [statusFilter, setStatusFilter] = useState("");
+  const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -136,17 +137,31 @@ export default function AdminAuctionsPage() {
   };
 
   const displayedAuctions = useMemo(() => {
-    if (statusFilter) return auctions;
-    const latestByVehicle = new Map<string, Auction>();
-    for (const a of auctions) {
-      const key = a.vehicleId || a.vehicle?.id || a.id;
-      const existing = latestByVehicle.get(key);
-      if (!existing || a.roundNumber > existing.roundNumber) {
-        latestByVehicle.set(key, a);
+    let base = auctions;
+    if (!statusFilter) {
+      const latestByVehicle = new Map<string, Auction>();
+      for (const a of auctions) {
+        const key = a.vehicleId || a.vehicle?.id || a.id;
+        const existing = latestByVehicle.get(key);
+        if (!existing || a.roundNumber > existing.roundNumber) {
+          latestByVehicle.set(key, a);
+        }
       }
+      base = Array.from(latestByVehicle.values());
     }
-    return Array.from(latestByVehicle.values());
-  }, [auctions, statusFilter]);
+    const q = search.trim().toLowerCase();
+    if (!q) return base;
+    return base.filter((a) =>
+      [
+        a.auctionCode,
+        a.vehicle?.title,
+        a.highestBidder?.name,
+        a.highestBidder?.dealerProfile?.dealershipName,
+      ]
+        .filter(Boolean)
+        .some((f) => String(f).toLowerCase().includes(q))
+    );
+  }, [auctions, statusFilter, search]);
 
   return (
     <div className="space-y-6">
@@ -159,7 +174,27 @@ export default function AdminAuctionsPage() {
             Schedule auctions, monitor real-time dealer bidding, and approve or reschedule results.
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <Input
+            aria-label="Search auctions"
+            leftIcon={<Search className="h-4 w-4" />}
+            rightElement={
+              search ? (
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  aria-label="Clear search"
+                  className="text-slate-400 hover:text-slate-700"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              ) : undefined
+            }
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search code, vehicle, dealer..."
+            containerClassName="min-w-[220px]"
+          />
           <Select
             aria-label="Filter auctions by status"
             value={statusFilter}

@@ -28,10 +28,12 @@ import {
   validatePositiveNumber,
 } from "@/lib/validation";
 import {
+  ConfirmDeleteModal,
   DatePicker,
   Input,
   MediaImage,
   Pagination,
+  RefreshButton,
   Textarea,
   usePagination,
 } from "@/components/ui";
@@ -288,8 +290,15 @@ export default function LiveAuctionMonitorPage() {
     FieldErrors<RescheduleField>
   >({});
 
-  const loadAuction = useCallback(async () => {
+  // Cancel Auction Modal
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadAuction = useCallback(async (isRefresh = false) => {
     if (!id) return;
+    if (isRefresh) setRefreshing(true);
     try {
       const res = await adminFetch<{ auction: Auction; roundsHistory: Auction[] }>(
         `/admin/auctions/${id}`
@@ -298,8 +307,29 @@ export default function LiveAuctionMonitorPage() {
       setRoundsHistory(res.roundsHistory);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, [id]);
+
+  const handleConfirmCancelAuction = async () => {
+    if (!auction) return;
+    setCancelling(true);
+    setCancelError(null);
+    try {
+      await adminFetch(`/admin/auctions/${auction.id}/cancel`, {
+        method: "POST",
+        body: JSON.stringify({ notes: "Cancelled by admin" }),
+      });
+      setCancelOpen(false);
+      await loadAuction();
+    } catch (err) {
+      setCancelError(
+        err instanceof Error ? err.message : "Failed to cancel auction"
+      );
+    } finally {
+      setCancelling(false);
+    }
+  };
 
   useEffect(() => {
     loadAuction();
@@ -528,6 +558,7 @@ export default function LiveAuctionMonitorPage() {
             <Users className="h-3.5 w-3.5 text-blue-600" />
             {activeDealers} Active Dealers
           </span>
+          <RefreshButton onClick={() => loadAuction(true)} loading={refreshing} />
         </div>
       </div>
 
@@ -703,13 +734,9 @@ export default function LiveAuctionMonitorPage() {
 
               {auction.status !== "APPROVED" && auction.status !== "CANCELLED" && (
                 <button
-                  onClick={async () => {
-                    if (!confirm("Cancel this auction?")) return;
-                    await adminFetch(`/admin/auctions/${auction.id}/cancel`, {
-                      method: "POST",
-                      body: JSON.stringify({ notes: "Cancelled by admin" }),
-                    });
-                    loadAuction();
+                  onClick={() => {
+                    setCancelError(null);
+                    setCancelOpen(true);
                   }}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/15 px-4 py-2.5 text-xs font-semibold text-rose-300 hover:bg-rose-500/25"
                 >
@@ -1009,6 +1036,26 @@ export default function LiveAuctionMonitorPage() {
           </div>
         </div>
       )}
+
+      <ConfirmDeleteModal
+        open={cancelOpen}
+        onClose={() => {
+          if (!cancelling) {
+            setCancelOpen(false);
+            setCancelError(null);
+          }
+        }}
+        onConfirm={handleConfirmCancelAuction}
+        title="Cancel Auction"
+        description="Are you sure you want to cancel this auction round? The vehicle will be released back to AVAILABLE status."
+        itemTitle={auction.vehicle?.title}
+        itemSubtitle={`${auction.auctionCode} • Round ${auction.roundNumber}`}
+        confirmLabel="Cancel Auction"
+        loadingLabel="Cancelling..."
+        cancelLabel="Keep Auction"
+        loading={cancelling}
+        error={cancelError}
+      />
     </div>
   );
 }

@@ -283,13 +283,21 @@ export default function AdminDashboardPage() {
               <Car className="h-5 w-5" />
             </div>
           </div>
-          <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-3 text-xs text-slate-600">
-            <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 font-medium">
-              <Car className="h-3.5 w-3.5 text-blue-600" /> {data.summary.carsCount} Cars
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 font-medium">
-              <Bike className="h-3.5 w-3.5 text-indigo-600" /> {data.summary.bikesCount} Bikes
-            </span>
+          <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-600">
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 font-medium">
+                <Car className="h-3.5 w-3.5 text-blue-600" /> {data.summary.carsCount} Cars
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 font-medium">
+                <Bike className="h-3.5 w-3.5 text-indigo-600" /> {data.summary.bikesCount} Bikes
+              </span>
+            </div>
+            <Link
+              href="/vehicles"
+              className="inline-flex items-center gap-0.5 text-xs font-semibold text-blue-600 hover:underline"
+            >
+              View <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
           </div>
         </div>
 

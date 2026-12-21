@@ -144,6 +144,7 @@ export default function AdminVehiclesPage() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<VehicleTab>("CAR");
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
 
   // Modal state
   const [modalOpen, setModalOpen] = useState(false);
@@ -189,6 +190,17 @@ export default function AdminVehiclesPage() {
   useEffect(() => {
     loadVehicles();
   }, [loadVehicles]);
+
+  useEffect(() => {
+    if (!modalOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !saving) {
+        setModalOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [modalOpen, saving]);
 
   const openCreate = () => {
     setEditingId(null);
@@ -520,11 +532,14 @@ export default function AdminVehiclesPage() {
 
   const carVehicles = vehicles.filter((v) => v.type === "CAR");
   const bikeVehicles = vehicles.filter((v) => v.type === "BIKE");
-  const visibleVehicles = activeTab === "CAR" ? carVehicles : bikeVehicles;
+  const tabVehicles = activeTab === "CAR" ? carVehicles : bikeVehicles;
+  const visibleVehicles = statusFilter
+    ? tabVehicles.filter((v) => v.status === statusFilter)
+    : tabVehicles;
   const vehiclePagination = usePagination(
     visibleVehicles,
     10,
-    `${activeTab}|${search}`
+    `${activeTab}|${search}|${statusFilter}`
   );
 
   return (
@@ -584,10 +599,33 @@ export default function AdminVehiclesPage() {
         <Input
           aria-label="Search vehicles"
           leftIcon={<Search className="h-4 w-4" />}
+          rightElement={
+            search ? (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                aria-label="Clear search"
+                title="Clear search"
+                className="text-slate-400 hover:text-slate-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            ) : undefined
+          }
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search by title, brand, registration..."
-          containerClassName="flex-1 min-w-[200px]"
+          containerClassName="flex-1 min-w-[220px]"
+        />
+        <Select
+          aria-label="Filter by vehicle status"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          options={[
+            { value: "", label: "All Statuses" },
+            ...vehicleStatusOptions,
+          ]}
+          containerClassName="min-w-[175px]"
         />
       </div>
 
@@ -1082,17 +1120,43 @@ export default function AdminVehiclesPage() {
                         {images.map((img, i) => (
                           <div
                             key={i}
-                            className="relative h-14 w-20 shrink-0 overflow-hidden rounded-lg border border-slate-200"
+                            onClick={() =>
+                              setImages((prev) =>
+                                prev.map((item, idx) => ({
+                                  ...item,
+                                  isPrimary: idx === i,
+                                }))
+                              )
+                            }
+                            title={img.isPrimary ? "Primary photo" : "Click to set as primary photo"}
+                            className={`relative h-14 w-20 shrink-0 cursor-pointer overflow-hidden rounded-lg border-2 transition ${
+                              img.isPrimary
+                                ? "border-blue-600"
+                                : "border-slate-200 hover:border-slate-400"
+                            }`}
                           >
                             <MediaImage
                               url={img.url}
                               className="h-full w-full object-cover"
                             />
+                            {img.isPrimary && (
+                              <span className="absolute bottom-0.5 left-0.5 rounded bg-blue-600 px-1 py-0.5 text-[9px] font-bold text-white">
+                                Primary
+                              </span>
+                            )}
                             <button
                               type="button"
-                              onClick={() =>
-                                setImages(images.filter((_, idx) => idx !== i))
-                              }
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setImages((prev) => {
+                                  const next = prev.filter((_, idx) => idx !== i);
+                                  if (next.length > 0 && !next.some((x) => x.isPrimary)) {
+                                    next[0] = { ...next[0], isPrimary: true };
+                                  }
+                                  return next;
+                                });
+                              }}
+                              aria-label="Remove image"
                               className="absolute right-0.5 top-0.5 rounded-full bg-rose-600 p-0.5 text-white"
                             >
                               <X className="h-3 w-3" />

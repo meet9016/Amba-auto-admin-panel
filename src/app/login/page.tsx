@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Lock, Mail, ShieldCheck } from "lucide-react";
+import { Eye, EyeOff, Lock, Mail, ShieldCheck } from "lucide-react";
 import { useAdminAuth } from "@/context/AdminAuthContext";
 import {
   FieldErrors,
@@ -22,6 +22,7 @@ export default function AdminLoginPage() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors<LoginField>>({});
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,8 +81,19 @@ export default function AdminLoginPage() {
             label="Password"
             variant="dark"
             required
-            type="password"
+            type={showPassword ? "text" : "password"}
             leftIcon={<Lock className="h-4 w-4 text-slate-500" />}
+            rightElement={
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                title={showPassword ? "Hide password" : "Show password"}
+                className="text-slate-400 transition hover:text-slate-200"
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            }
             value={password}
             error={fieldErrors.password}
             onChange={(e) => {

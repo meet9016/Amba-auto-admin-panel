@@ -7,12 +7,14 @@ import {
   Car,
   CheckCircle2,
   PackageCheck,
+  Search,
   X,
   XCircle,
 } from "lucide-react";
 import { adminFetch } from "@/lib/api";
 import { formatPrice } from "@/lib/format";
 import {
+  Input,
   MediaImage,
   Pagination,
   RefreshButton,
@@ -107,6 +109,7 @@ export default function AdminBookingsPage() {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [activeTab, setActiveTab] = useState<BookingVehicleTab>("CAR");
   const [statusFilter, setStatusFilter] = useState("");
+  const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -178,11 +181,25 @@ export default function AdminBookingsPage() {
 
   const carBookings = bookings.filter((b) => b.vehicle?.type === "CAR");
   const bikeBookings = bookings.filter((b) => b.vehicle?.type === "BIKE");
-  const visibleBookings = activeTab === "CAR" ? carBookings : bikeBookings;
+  const tabBookings = activeTab === "CAR" ? carBookings : bikeBookings;
+  const searchTerm = search.trim().toLowerCase();
+  const visibleBookings = searchTerm
+    ? tabBookings.filter((b) =>
+        [
+          b.bookingCode,
+          b.vehicle?.title,
+          b.customer?.name,
+          b.customer?.email,
+          b.phone,
+        ]
+          .filter(Boolean)
+          .some((field) => String(field).toLowerCase().includes(searchTerm))
+      )
+    : tabBookings;
   const bookingPagination = usePagination(
     visibleBookings,
     10,
-    `${activeTab}|${statusFilter}`
+    `${activeTab}|${statusFilter}|${search}`
   );
 
   const activeMeta = pendingAction ? ACTION_META[pendingAction.status] : null;
@@ -225,6 +242,27 @@ export default function AdminBookingsPage() {
               Bikes ({bikeBookings.length})
             </button>
           </div>
+
+          <Input
+            aria-label="Search bookings"
+            leftIcon={<Search className="h-4 w-4" />}
+            rightElement={
+              search ? (
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  aria-label="Clear search"
+                  className="text-slate-400 hover:text-slate-700"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              ) : undefined
+            }
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search booking, customer, vehicle..."
+            containerClassName="min-w-[220px]"
+          />
 
           <Select
             aria-label="Filter bookings by status"

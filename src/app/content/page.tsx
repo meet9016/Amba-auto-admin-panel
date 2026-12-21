@@ -1,10 +1,17 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Image as ImageIcon, MessageSquare, Plus, Trash2, Upload } from "lucide-react";
+import { Image as ImageIcon, MessageSquare, Plus, Trash2, Upload, X } from "lucide-react";
 import { adminFetch, uploadAdminFile } from "@/lib/api";
 import { FieldErrors, hasErrors, validateRequiredText } from "@/lib/validation";
-import { Input, MediaImage, Textarea } from "@/components/ui";
+import {
+  ConfirmDeleteModal,
+  Input,
+  MediaImage,
+  RefreshButton,
+  Select,
+  Textarea,
+} from "@/components/ui";
 import { Banner, Enquiry } from "@/types";
 
 type BannerField = "title" | "subtitle" | "imageUrl";
@@ -22,6 +29,19 @@ export default function ContentBannersEnquiriesPage() {
   const [banners, setBanners] = useState<Banner[]>([]);
   const [contents, setContents] = useState<SiteContentRow[]>([]);
   const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
+  const [refreshing, setRefreshing] = useState(false);
+
+  // Banner delete modal state
+  const [deleteBannerTarget, setDeleteBannerTarget] = useState<Banner | null>(null);
+  const [deletingBanner, setDeletingBanner] = useState(false);
+  const [deleteBannerError, setDeleteBannerError] = useState<string | null>(null);
+
+  // Enquiry reply modal state
+  const [replyTarget, setReplyTarget] = useState<Enquiry | null>(null);
+  const [replyText, setReplyText] = useState("");
+  const [replyStatus, setReplyStatus] = useState<"IN_PROGRESS" | "RESOLVED">("RESOLVED");
+  const [replyError, setReplyError] = useState<string | null>(null);
+  const [replySubmitting, setReplySubmitting] = useState(false);
 
   const [newBanner, setNewBanner] = useState({
     title: "",
@@ -51,21 +71,26 @@ export default function ContentBannersEnquiriesPage() {
   const [contentSubmitting, setContentSubmitting] = useState(false);
 
   const loadAll = useCallback(async () => {
-    const [b, c, e] = await Promise.all([
-      adminFetch<Banner[]>("/admin/banners"),
-      adminFetch<SiteContentRow[]>("/admin/content"),
-      adminFetch<Enquiry[]>("/admin/enquiries"),
-    ]);
-    setBanners(b);
-    setContents(c);
-    setEnquiries(e);
-    if (c[0]) {
-      setContentForm({
-        key: c[0].key,
-        title: c[0].title,
-        content: c[0].content,
-        isActive: c[0].isActive,
-      });
+    setRefreshing(true);
+    try {
+      const [b, c, e] = await Promise.all([
+        adminFetch<Banner[]>("/admin/banners"),
+        adminFetch<SiteContentRow[]>("/admin/content"),
+        adminFetch<Enquiry[]>("/admin/enquiries"),
+      ]);
+      setBanners(b);
+      setContents(c);
+      setEnquiries(e);
+      if (c[0]) {
+        setContentForm({
+          key: c[0].key,
+          title: c[0].title,
+          content: c[0].content,
+          isActive: c[0].isActive,
+        });
+      }
+    } finally {
+      setRefreshing(false);
     }
   }, []);
 
@@ -165,18 +190,70 @@ export default function ContentBannersEnquiriesPage() {
     }
   };
 
-  const handleReplyEnquiry = async (enq: Enquiry) => {
-    const reply = prompt(`Reply to ${enq.name} (${enq.subject}):`, enq.adminReply || "");
-    if (!reply) return;
-    await adminFetch(`/admin/enquiries/${enq.id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ status: "RESOLVED", adminReply: reply }),
-    });
-    loadAll();
+  const openReplyModal = (enq: Enquiry) => {
+    setReplyTarget(enq);
+    setReplyText(enq.adminReply || "");
+    setReplyStatus(enq.status === "IN_PROGRESS" ? "IN_PROGRESS" : "RESOLVED");
+    setReplyError(null);
+  };
+
+  const handleConfirmReply = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!replyTarget) return;
+    if (!replyText.trim()) {
+      setReplyError("Please enter a reply message.");
+      return;
+    }
+    setReplySubmitting(true);
+    setReplyError(null);
+    try {
+      await adminFetch(`/admin/enquiries/${replyTarget.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          status: replyStatus,
+          adminReply: replyText.trim(),
+        }),
+      });
+      setReplyTarget(null);
+      await loadAll();
+    } catch (err) {
+      setReplyError(err instanceof Error ? err.message : "Failed to save reply");
+    } finally {
+      setReplySubmitting(false);
+    }
+  };
+
+  const handleConfirmDeleteBanner = async () => {
+    if (!deleteBannerTarget) return;
+    setDeletingBanner(true);
+    setDeleteBannerError(null);
+    try {
+      await adminFetch(`/admin/banners/${deleteBannerTarget.id}`, { method: "DELETE" });
+      setDeleteBannerTarget(null);
+      await loadAll();
+    } catch (err) {
+      setDeleteBannerError(
+        err instanceof Error ? err.message : "Failed to delete banner"
+      );
+    } finally {
+      setDeletingBanner(false);
+    }
   };
 
   return (
     <div className="space-y-8">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            Banners, Content &amp; Enquiries
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Manage homepage banners, editable website sections, and reply to customer enquiries.
+          </p>
+        </div>
+        <RefreshButton onClick={loadAll} loading={refreshing} />
+      </div>
+
       {/* Banners Section */}
       <section className="rounded-3xl border border-slate-200 bg-white p-6">
         <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
@@ -217,10 +294,12 @@ export default function ContentBannersEnquiriesPage() {
                   {b.isActive ? "Active" : "Hidden"}
                 </button>
                 <button
-                  onClick={async () => {
-                    await adminFetch(`/admin/banners/${b.id}`, { method: "DELETE" });
-                    loadAll();
+                  onClick={() => {
+                    setDeleteBannerError(null);
+                    setDeleteBannerTarget(b);
                   }}
+                  aria-label="Delete banner"
+                  title="Delete banner"
                   className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50"
                 >
                   <Trash2 className="h-4 w-4" />
@@ -405,7 +484,7 @@ export default function ContentBannersEnquiriesPage() {
                 )}
               </div>
               <button
-                onClick={() => handleReplyEnquiry(enq)}
+                onClick={() => openReplyModal(enq)}
                 className="shrink-0 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
               >
                 {enq.adminReply ? "Update Reply" : "Reply & Resolve"}
@@ -414,6 +493,109 @@ export default function ContentBannersEnquiriesPage() {
           ))}
         </div>
       </section>
+
+      {/* Enquiry Reply Modal */}
+      {replyTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[2px]"
+          onClick={() => {
+            if (!replySubmitting) setReplyTarget(null);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">Reply to Enquiry</h3>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  {replyTarget.name} • {replyTarget.email} • {replyTarget.phone}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReplyTarget(null)}
+                disabled={replySubmitting}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                aria-label="Close modal"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs">
+              <p className="font-semibold text-slate-900">{replyTarget.subject}</p>
+              <p className="mt-1 text-slate-600">{replyTarget.message}</p>
+            </div>
+
+            <form onSubmit={handleConfirmReply} className="mt-4 space-y-4">
+              <Select
+                label="Status"
+                value={replyStatus}
+                onChange={(e) =>
+                  setReplyStatus(e.target.value as "IN_PROGRESS" | "RESOLVED")
+                }
+                options={[
+                  { value: "IN_PROGRESS", label: "In Progress" },
+                  { value: "RESOLVED", label: "Resolved" },
+                ]}
+              />
+
+              <Textarea
+                label="Admin Reply"
+                required
+                rows={4}
+                value={replyText}
+                onChange={(e) => {
+                  setReplyText(e.target.value);
+                  setReplyError(null);
+                }}
+                placeholder="Write a clear response for the customer..."
+                error={replyError || undefined}
+              />
+
+              <div className="flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setReplyTarget(null)}
+                  disabled={replySubmitting}
+                  className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={replySubmitting}
+                  className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                >
+                  {replySubmitting ? "Saving..." : "Send Reply"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      <ConfirmDeleteModal
+        open={Boolean(deleteBannerTarget)}
+        onClose={() => {
+          if (!deletingBanner) {
+            setDeleteBannerTarget(null);
+            setDeleteBannerError(null);
+          }
+        }}
+        onConfirm={handleConfirmDeleteBanner}
+        title="Delete Banner"
+        description="Are you sure you want to remove this homepage banner? It will no longer appear on the customer website."
+        itemTitle={deleteBannerTarget?.title}
+        itemSubtitle={deleteBannerTarget?.subtitle}
+        confirmLabel="Delete Banner"
+        loading={deletingBanner}
+        error={deleteBannerError}
+      />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, MapPin, PackageCheck, Plus, X } from "lucide-react";
+import { CheckCircle2, MapPin, PackageCheck, Plus, Search, X } from "lucide-react";
 import { adminFetch } from "@/lib/api";
 import { formatPrice } from "@/lib/format";
 import {
@@ -14,9 +14,11 @@ import {
 import {
   Input,
   MediaImage,
+  Pagination,
   RefreshButton,
   Select,
   Textarea,
+  usePagination,
 } from "@/components/ui";
 import { Handover, Vehicle } from "@/types";
 
@@ -36,6 +38,8 @@ export default function AdminHandoversPage() {
   const [handovers, setHandovers] = useState<Handover[]>([]);
   const [eligibleVehicles, setEligibleVehicles] = useState<Vehicle[]>([]);
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -68,6 +72,38 @@ export default function AdminHandoversPage() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    if (!modalOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !submitting) {
+        setModalOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [modalOpen, submitting]);
+
+  const filteredHandovers = handovers.filter((h) => {
+    if (statusFilter && h.status !== statusFilter) return false;
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return [
+      h.vehicle?.title,
+      h.vehicle?.code,
+      h.buyerName,
+      h.buyerPhone,
+      h.auction?.auctionCode,
+      h.booking?.bookingCode,
+    ]
+      .filter(Boolean)
+      .some((v) => String(v).toLowerCase().includes(q));
+  });
+  const handoverPagination = usePagination(
+    filteredHandovers,
+    10,
+    `${statusFilter}|${search}`
+  );
 
   const openCompleteModal = (handover: Handover) => {
     setCompleteError(null);
@@ -159,6 +195,37 @@ export default function AdminHandoversPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
+          <Input
+            aria-label="Search handovers"
+            leftIcon={<Search className="h-4 w-4" />}
+            rightElement={
+              search ? (
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  aria-label="Clear search"
+                  className="text-slate-400 hover:text-slate-700"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              ) : undefined
+            }
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search vehicle, buyer, code..."
+            containerClassName="min-w-[220px]"
+          />
+          <Select
+            aria-label="Filter handovers by status"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            options={[
+              { value: "", label: "All Statuses" },
+              { value: "PENDING_HANDOVER", label: "Pending Handover" },
+              { value: "HANDED_OVER", label: "Handed Over" },
+            ]}
+            containerClassName="min-w-[175px]"
+          />
           <RefreshButton onClick={loadData} loading={loading} />
           <button
             onClick={() => {
@@ -177,13 +244,15 @@ export default function AdminHandoversPage() {
 
       {loading ? (
         <div className="h-40 animate-pulse rounded-2xl bg-white" />
-      ) : handovers.length === 0 ? (
+      ) : filteredHandovers.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-          No pending or completed handovers yet. Confirm a booking or approve an auction bid to create one.
+          {handovers.length === 0
+            ? "No pending or completed handovers yet. Confirm a booking or approve an auction bid to create one."
+            : "No handovers match your search or filter."}
         </div>
       ) : (
         <div className="space-y-4">
-          {handovers.map((h) => (
+          {handoverPagination.paginatedItems.map((h) => (
             <div
               key={h.id}
               className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 lg:flex-row lg:items-center"
@@ -243,6 +312,18 @@ export default function AdminHandoversPage() {
               </div>
             </div>
           ))}
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+            <Pagination
+              page={handoverPagination.page}
+              pageSize={handoverPagination.pageSize}
+              totalItems={handoverPagination.totalItems}
+              totalPages={handoverPagination.totalPages}
+              startItem={handoverPagination.startItem}
+              endItem={handoverPagination.endItem}
+              onPageChange={handoverPagination.setPage}
+              onPageSizeChange={handoverPagination.setPageSize}
+            />
+          </div>
         </div>
       )}
 

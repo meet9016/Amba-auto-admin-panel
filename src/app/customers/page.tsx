@@ -1,7 +1,17 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Building2, CheckCircle2, Plus, ShieldBan, Trophy, UserCheck, Users, X } from "lucide-react";
+import {
+  Building2,
+  CheckCircle2,
+  Plus,
+  Search,
+  ShieldBan,
+  Trophy,
+  UserCheck,
+  Users,
+  X,
+} from "lucide-react";
 import { adminFetch } from "@/lib/api";
 import {
   FieldErrors,
@@ -10,7 +20,7 @@ import {
   validatePhone,
   validateRequiredText,
 } from "@/lib/validation";
-import { Input, Pagination, RefreshButton, usePagination } from "@/components/ui";
+import { Input, Pagination, RefreshButton, Select, usePagination } from "@/components/ui";
 import { Auction } from "@/types";
 
 type DealerField =
@@ -78,9 +88,53 @@ export default function CustomersAndDealersPage() {
   const [dealerSubmitError, setDealerSubmitError] = useState<string | null>(null);
   const [dealerSubmitting, setDealerSubmitting] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [search, setSearch] = useState("");
+  const [dealerApprovalFilter, setDealerApprovalFilter] = useState("");
 
-  const dealerPagination = usePagination(dealers, 10, tab);
-  const customerPagination = usePagination(customers, 10, tab);
+  const searchLower = search.trim().toLowerCase();
+  const filteredDealers = dealers.filter((d) => {
+    if (
+      dealerApprovalFilter &&
+      d.dealerProfile?.approvalStatus !== dealerApprovalFilter
+    ) {
+      return false;
+    }
+    if (!searchLower) return true;
+    return [
+      d.name,
+      d.email,
+      d.phone,
+      d.city,
+      d.dealerProfile?.dealershipName,
+      d.dealerProfile?.licenseNumber,
+      d.dealerProfile?.city,
+    ]
+      .filter(Boolean)
+      .some((v) => String(v).toLowerCase().includes(searchLower));
+  });
+
+  const filteredCustomers = searchLower
+    ? customers.filter((c) =>
+        [c.name, c.email, c.phone, c.city]
+          .filter(Boolean)
+          .some((v) => String(v).toLowerCase().includes(searchLower))
+      )
+    : customers;
+
+  const pendingDealersCount = dealers.filter(
+    (d) => d.dealerProfile?.approvalStatus === "PENDING"
+  ).length;
+
+  const dealerPagination = usePagination(
+    filteredDealers,
+    10,
+    `${tab}|${search}|${dealerApprovalFilter}`
+  );
+  const customerPagination = usePagination(
+    filteredCustomers,
+    10,
+    `${tab}|${search}`
+  );
 
   const loadAll = useCallback(async () => {
     setRefreshing(true);
@@ -213,6 +267,64 @@ export default function CustomersAndDealersPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          {tab === "dealers" && pendingDealersCount > 0 && (
+            <button
+              type="button"
+              onClick={() =>
+                setDealerApprovalFilter((prev) =>
+                  prev === "PENDING" ? "" : "PENDING"
+                )
+              }
+              className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                dealerApprovalFilter === "PENDING"
+                  ? "border-amber-400 bg-amber-100 text-amber-800"
+                  : "border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100"
+              }`}
+            >
+              Pending Approvals ({pendingDealersCount})
+            </button>
+          )}
+
+          <Input
+            aria-label="Search users"
+            leftIcon={<Search className="h-4 w-4" />}
+            rightElement={
+              search ? (
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  aria-label="Clear search"
+                  className="text-slate-400 hover:text-slate-700"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              ) : undefined
+            }
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={
+              tab === "dealers"
+                ? "Search dealership, name, license, city..."
+                : "Search customer, email, phone, city..."
+            }
+            containerClassName="min-w-[230px]"
+          />
+
+          {tab === "dealers" && (
+            <Select
+              aria-label="Filter dealers by approval status"
+              value={dealerApprovalFilter}
+              onChange={(e) => setDealerApprovalFilter(e.target.value)}
+              options={[
+                { value: "", label: "All Approvals" },
+                { value: "PENDING", label: "Pending" },
+                { value: "APPROVED", label: "Approved" },
+                { value: "SUSPENDED", label: "Suspended" },
+              ]}
+              containerClassName="min-w-[155px]"
+            />
+          )}
+
           <RefreshButton onClick={loadAll} loading={refreshing} />
 
           {tab === "dealers" && (
